@@ -27,6 +27,13 @@ CHEAT_GATES = (
     (0x5329AC, 28, "6b09011f", "Preserve raised wallet capacity on spending"),
     (0x51440, 29, "0b080128", "Scale the battle EXP reward before accumulation"),
 )
+PW4_MONEY_BUILD_ID = "033ac7a47cbe4097a9f7d5af316aa585"
+PW4_MONEY_GATES = (
+    (0x17ABB8, 27, "2a0003eb", "Scale Berry reward"),
+    (0x17ABD8, 28, "b9001509", "Set Berry balance after reward"),
+    (0x1A6124, 29, "b900152a", "Set Berry balance after purchase or preserve balance"),
+    (0x1A60B4, 30, "b900190a", "Preserve upgrade coins on spending"),
+)
 
 
 def replace_once(path, marker, replacement):
@@ -49,6 +56,25 @@ def enable_cheat_menu(repo):
     profile = repo / "dm/games" / GAME / "patches.py"
     with profile.open("a", encoding="utf-8") as stream:
         stream.write(f"\nOBS = globals().get('OBS', {{}})\nOBS.setdefault({CHEAT_BUILD_ID!r}, []).extend({CHEAT_GATES!r})\n")
+
+
+def enable_one_piece_money_menu(repo, profile_dir):
+    source = Path(__file__).resolve().parents[2] / "Source"
+    ios = repo / "dm/ios/Sources"
+    for name in ("OnePieceMoneyMenu.h", "OnePieceMoneyMenu.m"):
+        shutil.copyfile(source / name, ios / name)
+    replace_once(repo / "dm/host/dm.h", "OBS_MAX = 27", "OBS_MAX = 31")
+    replace_once(ios / "DmIOS-Bridging-Header.h", '#include "save_sync.h"',
+                 '#include "save_sync.h"\n#import "OnePieceMoneyMenu.h"')
+    replace_once(ios / "GameMenu.swift", "    return items\n",
+                 '    items.append(UIAction(title: "สูตร One Piece") { _ in OnePieceShowMoneyMenu() })\n    return items\n')
+    profile = profile_dir / "patches.py"
+    if profile.exists():
+        raise ValueError(f"Unexpected existing One Piece patch profile: {profile}")
+    profile.write_text(
+        f"OBS = {{{PW4_MONEY_BUILD_ID!r}: {PW4_MONEY_GATES!r}}}\n",
+        encoding="utf-8",
+    )
 
 
 def read_inputs(archive, destination):
@@ -111,7 +137,7 @@ def prepare(args):
     shutil.copytree(inputs / "exefs", game_dir / "ExeFS")
     control = args.control.read_bytes()
     if hashlib.sha256(control).hexdigest() != CONTROL_SHA256:
-        raise ValueError("Control metadata does not match the 1.2.1 update")
+        raise ValueError(f"Control metadata does not match the {VERSION} update")
     (game_dir / "control.nacp").write_bytes(control)
     profiles_dir = args.work / "profiles"
     derived = profiles_dir / GAME
@@ -135,7 +161,7 @@ def prepare(args):
     return upstream, profile, game_dir, shader_dir, env
 
 
-def verify_ipa(output, identity_path):
+def verify_ipa(output, identity_path, money_menu=False):
     with ZipFile(output) as bundle:
         app = "Payload/DmIOS.app/"
         names = bundle.namelist()
@@ -152,7 +178,9 @@ def verify_ipa(output, identity_path):
             raise ValueError("The IPA unexpectedly contains the full game data")
         shaders = sum(name.startswith(app + "msl/") and name.endswith("_b.metallib") for name in names)
         if shaders != SHADER_COUNT:
-            raise ValueError(f"Expected {SHADER_COUNT} base and DLC shader libraries, found {shaders}")
+            raise ValueError(f"Expected {SHADER_COUNT} shader libraries, found {shaders}")
+        if money_menu and b"[pw4-cheats]" not in bundle.read(app + "DmIOS"):
+            raise ValueError("The One Piece money menu is missing from the iOS executable")
         bad = bundle.testzip()
         if bad:
             raise ValueError(f"Damaged IPA entry: {bad}")
@@ -174,7 +202,7 @@ def reuse_ios_shaders(ipa, destination, profile_dir):
                 shutil.copyfileobj(src, target)
         for filename in ("c1_full.tsv", "cb_extent.tsv"):
             (profile_dir / filename).write_bytes(bundle.read(prefix + "dm/" + filename))
-    print("Reused the verified 1.2.1 Metal libraries", flush=True)
+    print(f"Reused the verified {VERSION} Metal libraries", flush=True)
     return destination
 
 
@@ -182,6 +210,8 @@ def build(args):
     upstream, profile, game_dir, shaders, env = prepare(args)
     if args.cheat_menu:
         enable_cheat_menu(args.repo)
+    if args.money_menu:
+        enable_one_piece_money_menu(args.repo, profile.dir)
     if args.prepare_only:
         return
     patched = args.work / "patched"
@@ -212,6 +242,11 @@ def build(args):
         for address, gate, instruction, _ in CHEAT_GATES:
             if not any(line.startswith(f"{address:#x}\t{gate}\t{instruction}\t") for line in obs):
                 raise ValueError(f"Missing cheat menu gate at {address:#x}")
+    if args.money_menu:
+        obs = (patched / "main.obs.tsv").read_text(encoding="utf-8").splitlines()
+        for address, gate, instruction, _ in PW4_MONEY_GATES:
+            if not any(line.startswith(f"{address:#x}\t{gate}\t{instruction}\t") for line in obs):
+                raise ValueError(f"Missing One Piece money gate at {address:#x}")
     try:
         ios = reuse_ios_shaders(args.shader_ipa, shaders / "ios", profile.dir) if args.shader_ipa else upstream.build_shaders(
             sys.executable, args.repo, shaders, xlate, env, logs, profile,
@@ -239,26 +274,30 @@ def build(args):
     )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run(["bash", str(pack), str(args.output)], env=env, check=True)
-    verify_ipa(args.output, identity)
+    verify_ipa(args.output, identity, money_menu=args.money_menu)
 
 
 def main():
-    global GAME, VERSION, PACKAGE, INPUT_SHA256, CONTROL_SHA256, SHADER_COUNT
+    global GAME, VERSION, PACKAGE, INPUT_SHA256, CONTROL_SHA256, SHADER_COUNT, SHADER_IPA_SHA256
     parser = argparse.ArgumentParser()
     for name in ("repo", "archive", "control", "work", "output"):
         parser.add_argument(name, type=lambda path: Path(path).resolve())
     parser.add_argument("--prepare-only", action="store_true")
     parser.add_argument("--cheat-menu", action="store_true")
+    parser.add_argument("--money-menu", action="store_true")
     parser.add_argument("--shader-ipa", type=lambda path: Path(path).resolve())
     parser.add_argument("--one-piece", action="store_true")
     args = parser.parse_args()
     if args.one_piece:
-        if args.cheat_menu or args.shader_ipa:
-            parser.error("The Time Stranger menu and shader archive are title-specific")
+        if args.cheat_menu:
+            parser.error("The Time Stranger menu is title-specific")
         GAME, VERSION, PACKAGE = "01008FE00E2F6000", "1.8.7", "v1179648"
         INPUT_SHA256 = "752c2f6721c25b5fa21a55c9519cd9cc30b9c91f63c99b56a32f5d60e08b6dcb"
         CONTROL_SHA256 = "fdcaf8ec74570cd5bf9a070322038659f7abb4ba1bbc698d08994b0a8288cbe8"
         SHADER_COUNT = 23_250
+        SHADER_IPA_SHA256 = "1f25b09795a1f145f716212edc741a1390967c292a7dfb5d3043103d7e1335b6"
+    elif args.money_menu:
+        parser.error("The Berry money menu is only for One Piece Pirate Warriors 4 1.8.7")
     build(args)
 
 

@@ -2,6 +2,11 @@ name: Build One Piece Pirate Warriors 4 iOS IPA
 
 on:
   workflow_dispatch:
+    inputs:
+      money_menu:
+        description: Include the Berry money menu for One Piece 1.8.7
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -15,6 +20,7 @@ jobs:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
       HOMEBREW_NO_AUTO_UPDATE: "1"
       BUILD_STORAGE: Watel2/Port_Game-build-private
+      IPA_FILENAME: ${{ inputs.money_menu && 'OnePiecePW4-1.8.7-money-menu-unsigned.ipa' || 'OnePiecePW4-1.8.7-unsigned.ipa' }}
     steps:
       - name: Fetch the private build inputs
         shell: bash
@@ -55,6 +61,20 @@ jobs:
           brew install xcodegen zstd glslang
           python -m pip install lz4 "capstone>=5,<6" fonttools zbic
 
+      - name: Reuse verified One Piece Metal libraries
+        if: ${{ inputs.money_menu }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.PORTGAME_PRIVATE_BUILD_TOKEN }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/pw4-shader-ipa"
+          cd "$RUNNER_TEMP/pw4-shader-ipa"
+          gh release download pw4-46025120440-1 --repo "$BUILD_STORAGE" \
+            --pattern 'OnePiecePW4-1.8.7-unsigned.ipa.part.*' --pattern 'SHA256SUMS.txt'
+          cat OnePiecePW4-1.8.7-unsigned.ipa.part.* > OnePiecePW4-1.8.7-unsigned.ipa
+          shasum -a 256 -c SHA256SUMS.txt
+          rm OnePiecePW4-1.8.7-unsigned.ipa.part.*
+
       - name: Build and verify the IPA with separate data
         shell: bash
         env:
@@ -71,11 +91,15 @@ jobs:
           ) &
           monitor=$!
           trap 'kill "$monitor" 2>/dev/null || true' EXIT
+          extra=()
+          if [[ '${{ inputs.money_menu }}' == true ]]; then
+            extra+=(--money-menu --shader-ipa "$RUNNER_TEMP/pw4-shader-ipa/OnePiecePW4-1.8.7-unsigned.ipa")
+          fi
           python -u .github/scripts/build_thin_ipa.py nxnative \
             "$RUNNER_TEMP/OnePiecePW4-1.8.7-build-inputs.zip" \
             "$RUNNER_TEMP/control.nacp" \
             "$RUNNER_TEMP/thin-build" \
-            "$RUNNER_TEMP/PortGameIPA/OnePiecePW4-1.8.7-unsigned.ipa" --one-piece
+            "$RUNNER_TEMP/PortGameIPA/$IPA_FILENAME" --one-piece "${extra[@]}"
 
       - name: Save the IPA to the private build repository
         shell: bash
@@ -84,7 +108,7 @@ jobs:
         working-directory: ${{ runner.temp }}/PortGameIPA
         run: |
           test "$(gh repo view "$BUILD_STORAGE" --json visibility --jq '.visibility')" = PRIVATE
-          ipa=OnePiecePW4-1.8.7-unsigned.ipa
+          ipa="$IPA_FILENAME"
           shasum -a 256 "$ipa" > SHA256SUMS.txt
           files=("$ipa")
           if (( $(stat -f %z "$ipa") >= 2147483648 )); then
