@@ -20,12 +20,19 @@ COMMIT = "2f959ede5f1e08f10fe214e2e61933a051bdd515"
 INPUT_SHA256 = "af9e0ab168815a78eecb1bf518a5d4b36093046e5b3f8313d6e5f800aecac57f"
 CONTROL_SHA256 = "67bda88953f6785248b17f04a56d94aea2d3f3882981b667f251ff273b4d0c9d"
 SHADER_COUNT = 19_992
-SHADER_IPA_SHA256 = "6e596f6a88edfddc2ffb9b6063670c2a734c30834197e402ef90e3488732953e"
+SHADER_IPA_SHA256 = "3b1e939b31d376aad67a663f26d9cae91fa365e4ddc46fc657453e2c0170958a"
 CHEAT_BUILD_ID = "8567df0b7dc16822b015d604bbcc846d"
 CHEAT_GATES = (
     (0x5329EC, 27, "b9405800", "Set wallet on its existing reader"),
     (0x5329AC, 28, "6b09011f", "Preserve raised wallet capacity on spending"),
     (0x51440, 29, "0b080128", "Scale the battle EXP reward before accumulation"),
+    (0x51DFC0, 30, "687e00b9", "Redirect HP level growth to blue stats"),
+    (0x51E004, 31, "688200b9", "Redirect SP level growth to blue stats"),
+    (0x51E044, 32, "688600b9", "Redirect ATK level growth to blue stats"),
+    (0x51E080, 33, "688a00b9", "Redirect DEF level growth to blue stats"),
+    (0x51E0BC, 34, "688e00b9", "Redirect INT level growth to blue stats"),
+    (0x51E0F8, 35, "689200b9", "Redirect SPI level growth to blue stats"),
+    (0x51E134, 36, "689600b9", "Redirect SPD level growth to blue stats"),
 )
 PW4_MONEY_BUILD_ID = "033ac7a47cbe4097a9f7d5af316aa585"
 PW4_MONEY_GATES = (
@@ -48,7 +55,7 @@ def enable_cheat_menu(repo):
     ios = repo / "dm/ios/Sources"
     for name in ("TimeStrangerCheatMenu.h", "TimeStrangerCheatMenu.m"):
         shutil.copyfile(source / name, ios / name)
-    replace_once(repo / "dm/host/dm.h", "OBS_MAX = 27", "OBS_MAX = 30")
+    replace_once(repo / "dm/host/dm.h", "OBS_MAX = 27", "OBS_MAX = 37")
     replace_once(ios / "DmIOS-Bridging-Header.h", '#include "save_sync.h"',
                  '#include "save_sync.h"\n#import "TimeStrangerCheatMenu.h"')
     replace_once(ios / "GameMenu.swift", "    return items\n",

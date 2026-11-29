@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   build:
-    if: ${{ github.event.repository.private }}
+    if: ${{ github.ref_name == github.event.repository.default_branch }}
     runs-on: xcode-27
     timeout-minutes: 90
     env:
@@ -41,11 +41,15 @@ jobs:
       - name: Fetch the private build inputs
         shell: bash
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.PORTGAME_PRIVATE_BUILD_TOKEN }}
         run: |
           gh release download time-stranger-inputs-v196608-dlc \
-            --repo "$GITHUB_REPOSITORY" \
+            --repo Watel2/Port_Game-build-private \
             --pattern 'TimeStranger-1.2.1-dlc-build-inputs.zip' --pattern 'control.nacp' --dir "$RUNNER_TEMP"
+          if [[ '${{ inputs.cheat_menu }}' == 'true' ]]; then
+            gh release download time-stranger-inputs-v196608-dlc --repo Watel2/Port_Game-build-private \
+              --pattern 'TimeStranger-1.2.1-yen99999999-exp3-unsigned.ipa' --dir "$RUNNER_TEMP"
+          fi
 
       - name: Prepare Xcode and build tools
         shell: bash
@@ -65,11 +69,7 @@ jobs:
           flags=()
           if [[ "$BUILD_CHEAT_MENU" == "true" ]]; then
             flags+=(--cheat-menu)
-            cached_ipa="$RUNNER_TEMP/shader-source.ipa"
-            if gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15167600216/zip" > "$cached_ipa" &&
-               echo "6e596f6a88edfddc2ffb9b6063670c2a734c30834197e402ef90e3488732953e  $cached_ipa" | shasum -a 256 -c -; then
-              flags+=(--shader-ipa "$cached_ipa")
-            fi
+            flags+=(--shader-ipa "$RUNNER_TEMP/TimeStranger-1.2.1-yen99999999-exp3-unsigned.ipa")
           fi
           python -u .github/scripts/build_thin_ipa.py nxnative \
             "$RUNNER_TEMP/TimeStranger-1.2.1-dlc-build-inputs.zip" \
