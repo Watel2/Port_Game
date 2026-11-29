@@ -26,13 +26,13 @@ CHEAT_GATES = (
     (0x5329EC, 27, "b9405800", "Set wallet on its existing reader"),
     (0x5329AC, 28, "6b09011f", "Preserve raised wallet capacity on spending"),
     (0x51440, 29, "0b080128", "Scale the battle EXP reward before accumulation"),
-    (0x51DFC0, 30, "687e00b9", "Redirect HP level growth to blue stats"),
-    (0x51E004, 31, "688200b9", "Redirect SP level growth to blue stats"),
-    (0x51E044, 32, "688600b9", "Redirect ATK level growth to blue stats"),
-    (0x51E080, 33, "688a00b9", "Redirect DEF level growth to blue stats"),
-    (0x51E0BC, 34, "688e00b9", "Redirect INT level growth to blue stats"),
-    (0x51E0F8, 35, "689200b9", "Redirect SPI level growth to blue stats"),
-    (0x51E134, 36, "689600b9", "Redirect SPD level growth to blue stats"),
+    (0x51DFC0, 30, "b9007e68", "Redirect HP level growth to blue stats"),
+    (0x51E004, 31, "b9008268", "Redirect SP level growth to blue stats"),
+    (0x51E044, 32, "b9008668", "Redirect ATK level growth to blue stats"),
+    (0x51E080, 33, "b9008a68", "Redirect DEF level growth to blue stats"),
+    (0x51E0BC, 34, "b9008e68", "Redirect INT level growth to blue stats"),
+    (0x51E0F8, 35, "b9009268", "Redirect SPI level growth to blue stats"),
+    (0x51E134, 36, "b9009668", "Redirect SPD level growth to blue stats"),
 )
 PW4_MONEY_BUILD_ID = "033ac7a47cbe4097a9f7d5af316aa585"
 PW4_MONEY_GATES = (
