@@ -12,6 +12,39 @@ static _Atomic uint32_t experienceMultiplier = 1;
 static _Atomic uint32_t unreportedMultiplier = 0;
 static BOOL configuredMenu;
 static _Atomic bool blueGrowthEnabled = false;
+static _Atomic bool preserveScanEnabled = false;
+static _Atomic bool preserveItemsEnabled = false;
+static _Atomic bool battleStatsEnabled = false;
+
+// Scan setters first write the requested count, then normalize it to a cap.
+static void preserveScanValue(uint64_t *regs, int pointerReg, int capReg) {
+    if (!atomic_load(&preserveScanEnabled) || !regs[pointerReg]) return;
+    int32_t cap = (int32_t)regs[capReg];
+    int16_t value = *(const int16_t *)(uintptr_t)(regs[pointerReg] + 2);
+    if (cap >= 0 && value > 200 && value > cap) regs[8] = (uint32_t)value;
+}
+static void preserveScanSet(uint64_t *regs, int param) { preserveScanValue(regs, 20, 19); }
+static void preserveScanAdd(uint64_t *regs, int param) { preserveScanValue(regs, 21, 22); }
+
+// This is the inventory subtraction commit, after its insufficient-count check.
+static void preserveItemCount(uint64_t *regs, int param) {
+    if (!atomic_load(&preserveItemsEnabled) || !regs[9]) return;
+    int32_t old = *(const int32_t *)(uintptr_t)(regs[9] + 0xc);
+    int32_t next = (int32_t)regs[10];
+    if (old > 0 && next >= 0 && next < old) regs[10] = (uint32_t)old;
+}
+
+// Mirrors the supplied PC script: award only when accumulated EXP changes.
+static void addBattleStats(uint64_t *regs, int param) {
+    if (!atomic_load(&battleStatsEnabled) || !regs[20]) return;
+    const uint8_t *record = (const uint8_t *)(uintptr_t)regs[20];
+    if (*(const uint32_t *)(record + 0x6c) == (uint32_t)regs[8]) return;
+    int32_t *stats = (int32_t *)(uintptr_t)(regs[20] + 0xb4);
+    for (int i = 0; i < 7; ++i) {
+        if (stats[i] < 0) continue;
+        stats[i] = stats[i] > INT32_MAX - 2 ? INT32_MAX : stats[i] + 2;
+    }
+}
 
 // 1.2.1 level-growth vector: replace the base-stat write with blue-stat growth.
 static void applyBlueGrowth(uint64_t *regs, int stat) {
@@ -72,6 +105,10 @@ static void attachCheatMenu(void) {
     gate_obs_set(34, blue4);
     gate_obs_set(35, blue5);
     gate_obs_set(36, blue6);
+    gate_obs_set(37, preserveScanSet);
+    gate_obs_set(38, preserveScanAdd);
+    gate_obs_set(39, preserveItemCount);
+    gate_obs_set(40, addBattleStats);
 }
 
 static UIViewController *presenter(void) {
@@ -121,6 +158,21 @@ static void showMenu(NSString *message, NSString *walletText, NSString *xpText) 
         style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) {
         if (!gate_obs_present(30) || !gate_obs_present(36)) return;
         atomic_store(&blueGrowthEnabled, !blueOn);
+    }]];
+    BOOL scanOn = atomic_load(&preserveScanEnabled);
+    [alert addAction:[UIAlertAction actionWithTitle:scanOn ? @"รักษาสแกนเกิน 200%: เปิด → ปิด" : @"รักษาสแกนเกิน 200%: ปิด → เปิด"
+        style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) {
+        if (gate_obs_present(37) && gate_obs_present(38)) atomic_store(&preserveScanEnabled, !scanOn);
+    }]];
+    BOOL itemsOn = atomic_load(&preserveItemsEnabled);
+    [alert addAction:[UIAlertAction actionWithTitle:itemsOn ? @"ไอเทมไม่ลด: เปิด → ปิด" : @"ไอเทมไม่ลด: ปิด → เปิด"
+        style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) {
+        if (gate_obs_present(39)) atomic_store(&preserveItemsEnabled, !itemsOn);
+    }]];
+    BOOL battleOn = atomic_load(&battleStatsEnabled);
+    [alert addAction:[UIAlertAction actionWithTitle:battleOn ? @"สเตตัส +2 เมื่อได้ EXP: เปิด → ปิด" : @"สเตตัส +2 เมื่อได้ EXP: ปิด → เปิด"
+        style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) {
+        if (gate_obs_present(40)) atomic_store(&battleStatsEnabled, !battleOn);
     }]];
     __weak UIAlertController *weakAlert = alert;
     [alert addAction:[UIAlertAction actionWithTitle:@"ใช้งาน" style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) {

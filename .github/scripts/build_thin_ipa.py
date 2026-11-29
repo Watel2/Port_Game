@@ -33,6 +33,10 @@ CHEAT_GATES = (
     (0x51E0BC, 34, "b9008e68", "Redirect INT level growth to blue stats"),
     (0x51E0F8, 35, "b9009268", "Redirect SPI level growth to blue stats"),
     (0x51E134, 36, "b9009668", "Redirect SPD level growth to blue stats"),
+    (0x501388, 37, "79000688", "Preserve scan above cap when setting scan"),
+    (0x502B24, 38, "790006a8", "Preserve scan above cap when adding scan"),
+    (0x52AF90, 39, "b9000d2a", "Preserve inventory count on subtraction"),
+    (0x50A714, 40, "b9006e88", "Add battle stats when accumulated EXP changes"),
 )
 PW4_MONEY_BUILD_ID = "033ac7a47cbe4097a9f7d5af316aa585"
 PW4_MONEY_GATES = (
@@ -55,7 +59,7 @@ def enable_cheat_menu(repo):
     ios = repo / "dm/ios/Sources"
     for name in ("TimeStrangerCheatMenu.h", "TimeStrangerCheatMenu.m"):
         shutil.copyfile(source / name, ios / name)
-    replace_once(repo / "dm/host/dm.h", "OBS_MAX = 27", "OBS_MAX = 37")
+    replace_once(repo / "dm/host/dm.h", "OBS_MAX = 27", "OBS_MAX = 41")
     replace_once(ios / "DmIOS-Bridging-Header.h", '#include "save_sync.h"',
                  '#include "save_sync.h"\n#import "TimeStrangerCheatMenu.h"')
     replace_once(ios / "GameMenu.swift", "    return items\n",
