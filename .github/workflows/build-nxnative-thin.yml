@@ -47,8 +47,14 @@ jobs:
             --repo Watel2/Port_Game-build-private \
             --pattern 'TimeStranger-1.2.1-dlc-build-inputs.zip' --pattern 'control.nacp' --dir "$RUNNER_TEMP"
           if [[ '${{ inputs.cheat_menu }}' == 'true' ]]; then
-            gh release download time-stranger-inputs-v196608-dlc --repo Watel2/Port_Game-build-private \
-              --pattern 'TimeStranger-1.2.1-yen99999999-exp3-unsigned.ipa' --dir "$RUNNER_TEMP"
+            for attempt in {1..30}; do
+              if gh release download time-stranger-inputs-v196608-dlc --repo Watel2/Port_Game-build-private \
+                --pattern 'TimeStranger-1.2.1-yen99999999-exp3-unsigned.ipa' --dir "$RUNNER_TEMP" --clobber; then
+                break
+              fi
+              if [[ "$attempt" == 30 ]]; then exit 1; fi
+              sleep 20
+            done
           fi
 
       - name: Prepare Xcode and build tools
