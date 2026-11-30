@@ -1,0 +1,84 @@
+﻿name: Build normal Time Stranger IPA for Port Game Studio
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  build:
+    if: ${{ github.ref_name == github.event.repository.default_branch }}
+    runs-on: xcode-27
+    timeout-minutes: 90
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      IPA_FILENAME: TimeStranger-1.2.1-icon-dlc-unsigned.ipa
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: seedds/nxnative
+          ref: 2f959ede5f1e08f10fe214e2e61933a051bdd515
+          path: nxnative
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+          architecture: arm64
+
+      - name: Fetch the private build inputs
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.PORTGAME_PRIVATE_BUILD_TOKEN }}
+        run: |
+          test "$(gh repo view Watel2/Port_Game-build-private --json visibility --jq '.visibility')" = PRIVATE
+          gh release download time-stranger-inputs-v196608-dlc \
+            --repo Watel2/Port_Game-build-private \
+            --pattern 'TimeStranger-1.2.1-dlc-build-inputs.zip' --pattern 'control.nacp' --dir "$RUNNER_TEMP"
+
+      - name: Prepare Xcode and build tools
+        shell: bash
+        run: |
+          df -h "$RUNNER_TEMP"
+          xcodebuild -version
+          xcodebuild -downloadComponent MetalToolchain
+          brew install xcodegen zstd glslang
+          python -m pip install lz4 "capstone>=5,<6" fonttools zbic
+
+      - name: Build and verify the IPA with separate data
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python -u .github/scripts/build_thin_ipa.py nxnative \
+            "$RUNNER_TEMP/TimeStranger-1.2.1-dlc-build-inputs.zip" \
+            "$RUNNER_TEMP/control.nacp" \
+            "$RUNNER_TEMP/thin-build" \
+            "$RUNNER_TEMP/PortGameIPA/$IPA_FILENAME"
+
+      - name: Save normal IPA privately
+        env:
+          GH_TOKEN: ${{ secrets.PORTGAME_PRIVATE_BUILD_TOKEN }}
+        working-directory: ${{ runner.temp }}/PortGameIPA
+        run: |
+          storage=Watel2/Port_Game-build-private
+          test "$(gh repo view "$storage" --json visibility --jq '.visibility')" = PRIVATE
+          ipa="$IPA_FILENAME"
+          shasum -a 256 "$ipa" > SHA256SUMS.txt
+          files=("$ipa")
+          if (( $(stat -f %z "$ipa") >= 2147483648 )); then
+            split -b 1500000000 -a 2 "$ipa" "$ipa.part."
+            files=("$ipa".part.*)
+          fi
+          tag="ts-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          gh release create "$tag" "${files[@]}" SHA256SUMS.txt --repo "$storage" \
+            --title 'Time Stranger 1.2.1 normal unsigned' \
+            --notes 'Normal build. Separate RomFS and DLC. No Studio cheat or mod menu.' --draft
+          gh release edit "$tag" --repo "$storage" --draft=false
