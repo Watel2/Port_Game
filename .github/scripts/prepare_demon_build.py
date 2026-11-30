@@ -81,7 +81,7 @@ def main():
         small = dict(title_id=TITLE, version='1.81', package='v983040', nxnative_commit=COMMIT, shader_count=len(keys))
         a.output.mkdir(parents=True, exist_ok=True)
         archive = a.output / 'DemonSlayer2-1.81-build-inputs.zip'
-        status(dict(name='Packing prepared shader banks', state='packing_inputs', shader_count=len(keys)))
+        status(dict(name='Packing prepared shader banks', state='packing_inputs', shader_count=len(keys), done=None, total=None, step=''))
         with ZipFile(archive, 'w', ZIP_DEFLATED, compresslevel=3) as z:
             for name, source in sorted(files.items()):
                 assert source.name not in ('prod.keys', 'title.keys')

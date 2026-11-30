@@ -15,6 +15,8 @@ jobs:
     outputs:
       input_sha: ${{ steps.prepare.outputs.input_sha }}
       shader_count: ${{ steps.prepare.outputs.shader_count }}
+      input_tag: ${{ steps.publish.outputs.input_tag }}
+      progress_tag: ${{ steps.progress.outputs.tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -49,12 +51,14 @@ jobs:
           cat demon-input.part.* | tar -xf - -C "$RUNNER_TEMP/ds2-work"
           rm demon-input.part.*
       - name: Create private preparation heartbeat
+        id: progress
         env:
           GH_TOKEN: ${{ secrets.PORTGAME_PRIVATE_BUILD_TOKEN }}
         run: |
           printf '{"state":"preparing","name":"Preparing verified game data"}\n' > "$RUNNER_TEMP/ds2-status.json"
           gh release create "ds2-progress-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" "$RUNNER_TEMP/ds2-status.json" \
             -R "$BUILD_STORAGE" --title 'Demon Slayer 2 build progress' --notes 'Private measured build progress.' --draft
+          echo "tag=ds2-progress-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
       - name: Prepare version-specific shader and code inputs
         id: prepare
         env:
@@ -75,11 +79,13 @@ jobs:
             nxnative "$RUNNER_TEMP/ds2-work" "$RUNNER_TEMP/ds2-download/build-inputs.json" \
             "$RUNNER_TEMP/ds2-thin" "$RUNNER_TEMP/ds2-status.json"
       - name: Store prepared thin inputs privately
+        id: publish
         env:
           GH_TOKEN: ${{ secrets.PORTGAME_PRIVATE_BUILD_TOKEN }}
         run: |
           python .github/scripts/publish_private_build.py "$BUILD_STORAGE" "ds2-thin-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
             "$RUNNER_TEMP/ds2-thin" DemonSlayer2-1.81-build-inputs.zip control.nacp preparation-report.json
+          echo "input_tag=ds2-thin-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
       - name: Save preparation diagnostics privately
         if: always()
         env:
@@ -119,7 +125,7 @@ jobs:
         run: |
           test "$(gh repo view "$BUILD_STORAGE" --json visibility --jq '.visibility')" = PRIVATE
           mkdir -p "$RUNNER_TEMP/ds2-thin"
-          gh release download "ds2-thin-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" -R "$BUILD_STORAGE" \
+          gh release download "${{ needs.prepare.outputs.input_tag }}" -R "$BUILD_STORAGE" \
             -p 'DemonSlayer2-1.81-build-inputs.zip*' -p control.nacp -p SHA256SUMS.txt -D "$RUNNER_TEMP/ds2-thin"
           cd "$RUNNER_TEMP/ds2-thin"
           if [[ -f DemonSlayer2-1.81-build-inputs.zip.part.aa ]]; then
@@ -144,7 +150,7 @@ jobs:
           (
             export GH_TOKEN="$PRIVATE_STORAGE_TOKEN"
             while sleep 55; do
-              gh release upload "ds2-progress-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" "$RUNNER_TEMP/ds2-status.json" \
+              gh release upload "${{ needs.prepare.outputs.progress_tag }}" "$RUNNER_TEMP/ds2-status.json" \
                 -R "$BUILD_STORAGE" --clobber || true
             done
           ) &
@@ -168,11 +174,11 @@ jobs:
           GH_TOKEN: ${{ secrets.PORTGAME_PRIVATE_BUILD_TOKEN }}
         run: |
           if [[ -f "$RUNNER_TEMP/ds2-status.json" ]]; then
-            gh release upload "ds2-progress-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" "$RUNNER_TEMP/ds2-status.json" \
+            gh release upload "${{ needs.prepare.outputs.progress_tag }}" "$RUNNER_TEMP/ds2-status.json" \
               -R "$BUILD_STORAGE" --clobber || true
           fi
           if [[ -d "$RUNNER_TEMP/ds2-build/logs" ]]; then
             tar -czf "$RUNNER_TEMP/ds2-compile-logs.tar.gz" -C "$RUNNER_TEMP/ds2-build" logs
-            gh release upload "ds2-progress-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" "$RUNNER_TEMP/ds2-compile-logs.tar.gz" \
+            gh release upload "${{ needs.prepare.outputs.progress_tag }}" "$RUNNER_TEMP/ds2-compile-logs.tar.gz" \
               -R "$BUILD_STORAGE" --clobber || true
           fi
