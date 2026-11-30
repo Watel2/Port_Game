@@ -1,0 +1,88 @@
+name: Build Monster Hunter Rise iOS IPA
+on:
+  workflow_dispatch:
+    inputs:
+      money_menu:
+        description: Include the adjustable Zenny menu for MHR 16.0.2
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  build:
+    if: ${{ github.ref_name == github.event.repository.default_branch }}
+    runs-on: xcode-27
+    timeout-minutes: 240
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+      BUILD_STORAGE: Watel2/Port_Game-build-private
+      IPA_FILENAME: ${{ inputs.money_menu && 'MonsterHunterRise-16.0.2-money-menu-unsigned.ipa' || 'MonsterHunterRise-16.0.2-unsigned.ipa' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: seedds/nxnative
+          ref: 2f959ede5f1e08f10fe214e2e61933a051bdd515
+          path: nxnative
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.14'
+          architecture: arm64
+      - name: Fetch private build inputs
+        env:
+          GH_TOKEN: ${{ secrets.PORTGAME_PRIVATE_BUILD_TOKEN }}
+        run: |
+          test "$(gh repo view "$BUILD_STORAGE" --json visibility --jq '.visibility')" = PRIVATE
+          gh release download monster-hunter-rise-inputs-v2228224 --repo "$BUILD_STORAGE" \
+            --pattern 'MonsterHunterRise-16.0.2-build-inputs.zip' --pattern 'control.nacp' --dir "$RUNNER_TEMP"
+      - name: Prepare Xcode and build tools
+        run: |
+          df -h "$RUNNER_TEMP"
+          xcodebuild -version
+          xcodebuild -downloadComponent MetalToolchain
+          brew install xcodegen zstd glslang
+          python -m pip install lz4 'capstone>=5,<6' fonttools zbic
+      - name: Build and verify separate-data IPA
+        env:
+          J: '3'
+          DMSH_PROCS: '3'
+        run: |
+          progress="$RUNNER_TEMP/mhr-build/shader/progress.json"
+          (
+            while sleep 60; do
+              if [[ -s "$progress" ]]; then
+                jq -r '"Metal: " + .step + (if has("done") and has("total") then " \(.done)/\(.total)" else "" end)' "$progress"
+              fi
+            done
+          ) &
+          monitor=$!
+          trap 'kill "$monitor" 2>/dev/null || true' EXIT
+          extra=()
+          if [[ '${{ inputs.money_menu }}' == true ]]; then extra+=(--mhr-money-menu); fi
+          python -u .github/scripts/build_thin_ipa.py nxnative \
+            "$RUNNER_TEMP/MonsterHunterRise-16.0.2-build-inputs.zip" "$RUNNER_TEMP/control.nacp" \
+            "$RUNNER_TEMP/mhr-build" "$RUNNER_TEMP/PortGameIPA/$IPA_FILENAME" \
+            --monster-hunter "${extra[@]}"
+      - name: Save IPA to private build storage
+        env:
+          GH_TOKEN: ${{ secrets.PORTGAME_PRIVATE_BUILD_TOKEN }}
+        working-directory: ${{ runner.temp }}/PortGameIPA
+        run: |
+          test "$(gh repo view "$BUILD_STORAGE" --json visibility --jq '.visibility')" = PRIVATE
+          ipa="$IPA_FILENAME"
+          shasum -a 256 "$ipa" > SHA256SUMS.txt
+          files=("$ipa")
+          if (( $(stat -f %z "$ipa") >= 2147483648 )); then
+            split -b 1500000000 -a 2 "$ipa" "$ipa.part."
+            files=("$ipa".part.*)
+          fi
+          tag="mhr-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          gh release create "$tag" "${files[@]}" SHA256SUMS.txt --repo "$BUILD_STORAGE" \
+            --title 'Monster Hunter Rise 16.0.2 unsigned' \
+            --notes 'Separate RomFS and DLC; concatenate numbered parts and verify SHA256SUMS.txt.' --draft
+          gh release edit "$tag" --repo "$BUILD_STORAGE" --draft=false
+          echo "Private release: $tag" >> "$GITHUB_STEP_SUMMARY"

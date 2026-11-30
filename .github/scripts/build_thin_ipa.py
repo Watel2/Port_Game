@@ -45,6 +45,11 @@ PW4_MONEY_GATES = (
     (0x1A6124, 29, "b900152a", "Set Berry balance after purchase or preserve balance"),
     (0x1A60B4, 30, "b900190a", "Preserve upgrade coins on spending"),
 )
+MHR_MONEY_BUILD_ID = "c9a3dd7702075ecd90101f4555389582"
+MHR_MONEY_GATES = (
+    (0x5D34DF4, 27, "b9401908", "Set Zenny before menu wallet read"),
+    (0x28681D8, 28, "b9401929", "Set Zenny before shop wallet read"),
+)
 
 
 def replace_once(path, marker, replacement):
@@ -86,6 +91,22 @@ def enable_one_piece_money_menu(repo, profile_dir):
         f"OBS = {{{PW4_MONEY_BUILD_ID!r}: {PW4_MONEY_GATES!r}}}\n",
         encoding="utf-8",
     )
+
+
+def enable_mhr_money_menu(repo, profile_dir):
+    source = Path(__file__).resolve().parents[2] / "Source"
+    ios = repo / "dm/ios/Sources"
+    for name in ("MonsterHunterMoneyMenu.h", "MonsterHunterMoneyMenu.m"):
+        shutil.copyfile(source / name, ios / name)
+    replace_once(repo / "dm/host/dm.h", "OBS_MAX = 27", "OBS_MAX = 29")
+    replace_once(ios / "DmIOS-Bridging-Header.h", '#include "save_sync.h"',
+                 '#include "save_sync.h"\n#import "MonsterHunterMoneyMenu.h"')
+    replace_once(ios / "GameMenu.swift", "    return items\n",
+                 '    items.append(UIAction(title: "เงิน Zenny") { _ in MonsterHunterShowMoneyMenu() })\n    return items\n')
+    profile = profile_dir / "patches.py"
+    if profile.exists():
+        raise ValueError(f"Unexpected existing MHR patch profile: {profile}")
+    profile.write_text(f"OBS = {{{MHR_MONEY_BUILD_ID!r}: {MHR_MONEY_GATES!r}}}\n", encoding="utf-8")
 
 
 def read_inputs(archive, destination):
@@ -152,7 +173,7 @@ def prepare(args):
     (game_dir / "control.nacp").write_bytes(control)
     profiles_dir = args.work / "profiles"
     derived = profiles_dir / GAME
-    if args.one_piece:
+    if args.one_piece or args.monster_hunter:
         shutil.copytree(inputs / "profile", derived)
     else:
         profile = profiles.load(GAME)
@@ -223,6 +244,8 @@ def build(args):
         enable_cheat_menu(args.repo)
     if args.money_menu:
         enable_one_piece_money_menu(args.repo, profile.dir)
+    if args.mhr_money_menu:
+        enable_mhr_money_menu(args.repo, profile.dir)
     if args.prepare_only:
         return
     patched = args.work / "patched"
@@ -258,6 +281,11 @@ def build(args):
         for address, gate, instruction, _ in PW4_MONEY_GATES:
             if not any(line.startswith(f"{address:#x}\t{gate}\t{instruction}\t") for line in obs):
                 raise ValueError(f"Missing One Piece money gate at {address:#x}")
+    if args.mhr_money_menu:
+        obs = (patched / "main.obs.tsv").read_text(encoding="utf-8").splitlines()
+        for address, gate, instruction, _ in MHR_MONEY_GATES:
+            if not any(line.startswith(f"{address:#x}\t{gate}\t{instruction}\t") for line in obs):
+                raise ValueError(f"Missing MHR money gate at {address:#x}")
     try:
         ios = reuse_ios_shaders(args.shader_ipa, shaders / "ios", profile.dir) if args.shader_ipa else upstream.build_shaders(
             sys.executable, args.repo, shaders, xlate, env, logs, profile,
@@ -273,12 +301,12 @@ def build(args):
     enable_external_romfs_identity(pack)
     identity = args.work / "input/romfs.id"
     config = args.work / "env.txt"
-    config.write_text("" if args.one_piece else "DM_PREEMPT=1\n", encoding="ascii")
+    config.write_text("" if args.one_piece or args.monster_hunter else "DM_PREEMPT=1\n", encoding="ascii")
     env.update(
         GAME=GAME, W=str(args.work / "pack"), PATCHED=str(patched), MSL_IOS=str(ios),
         ROMFS=str(game_dir / "RomFS.img"), AOC="", GFXAPI="nvn", DM_COPY_ROMFS="NO",
         DM_EXTERNAL_ROMFS_ID=str(identity),
-        DM_DISPLAY_NAME="ONE PIECE: PIRATE WARRIORS 4" if args.one_piece else "Digimon Story Time Stranger",
+        DM_DISPLAY_NAME="MONSTER HUNTER RISE" if args.monster_hunter else "ONE PIECE: PIRATE WARRIORS 4" if args.one_piece else "Digimon Story Time Stranger",
         DM_ICON=str(args.work / "input/icon.jpg"),
         DM_APP_VERSION=VERSION, DM_ENV_FILE=str(config), DM_SHADER_FILES="1",
         DM_PSO_GPUS="none", DM_LANG="en-US",
@@ -286,6 +314,10 @@ def build(args):
     args.output.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run(["bash", str(pack), str(args.output)], env=env, check=True)
     verify_ipa(args.output, identity, money_menu=args.money_menu)
+    if args.mhr_money_menu:
+        with ZipFile(args.output) as bundle:
+            if b"[mhr-money]" not in bundle.read("Payload/DmIOS.app/DmIOS"):
+                raise ValueError("The MHR money menu is missing from the executable")
 
 
 def main():
@@ -298,8 +330,21 @@ def main():
     parser.add_argument("--money-menu", action="store_true")
     parser.add_argument("--shader-ipa", type=lambda path: Path(path).resolve())
     parser.add_argument("--one-piece", action="store_true")
+    parser.add_argument("--monster-hunter", action="store_true")
+    parser.add_argument("--mhr-money-menu", action="store_true")
     args = parser.parse_args()
-    if args.one_piece:
+    if args.mhr_money_menu and not args.monster_hunter:
+        parser.error("The MHR money menu requires --monster-hunter")
+    if args.monster_hunter and (args.one_piece or args.cheat_menu or args.money_menu):
+        parser.error("MHR cannot be combined with another game's options")
+    if args.monster_hunter:
+        GAME, VERSION, PACKAGE = "0100B04011742000", "16.0.2", "v2228224"
+        INPUT_SHA256 = "6a4332ee353256bb081de853435a603ee7de075b93b5ca4c742ca3c9e2df8ef4"
+        CONTROL_SHA256 = "3e917dffa0e7657c896ca96478b4835a681ccd1786139a8dc4b64976bdf71f48"
+        SHADER_COUNT = 63_111
+        if args.shader_ipa:
+            parser.error("No verified MHR shader IPA cache is configured yet")
+    elif args.one_piece:
         if args.cheat_menu:
             parser.error("The Time Stranger menu is title-specific")
         GAME, VERSION, PACKAGE = "01008FE00E2F6000", "1.8.7", "v1179648"
