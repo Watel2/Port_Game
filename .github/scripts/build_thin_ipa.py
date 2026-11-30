@@ -173,7 +173,7 @@ def prepare(args):
     (game_dir / "control.nacp").write_bytes(control)
     profiles_dir = args.work / "profiles"
     derived = profiles_dir / GAME
-    if args.one_piece or args.monster_hunter:
+    if args.one_piece or args.monster_hunter or args.demon_slayer:
         shutil.copytree(inputs / "profile", derived)
     else:
         profile = profiles.load(GAME)
@@ -301,12 +301,12 @@ def build(args):
     enable_external_romfs_identity(pack)
     identity = args.work / "input/romfs.id"
     config = args.work / "env.txt"
-    config.write_text("" if args.one_piece or args.monster_hunter else "DM_PREEMPT=1\n", encoding="ascii")
+    config.write_text("" if args.one_piece or args.monster_hunter or args.demon_slayer else "DM_PREEMPT=1\n", encoding="ascii")
     env.update(
         GAME=GAME, W=str(args.work / "pack"), PATCHED=str(patched), MSL_IOS=str(ios),
         ROMFS=str(game_dir / "RomFS.img"), AOC="", GFXAPI="nvn", DM_COPY_ROMFS="NO",
         DM_EXTERNAL_ROMFS_ID=str(identity),
-        DM_DISPLAY_NAME="MONSTER HUNTER RISE" if args.monster_hunter else "ONE PIECE: PIRATE WARRIORS 4" if args.one_piece else "Digimon Story Time Stranger",
+        DM_DISPLAY_NAME="Demon Slayer 2" if args.demon_slayer else "MONSTER HUNTER RISE" if args.monster_hunter else "ONE PIECE: PIRATE WARRIORS 4" if args.one_piece else "Digimon Story Time Stranger",
         DM_ICON=str(args.work / "input/icon.jpg"),
         DM_APP_VERSION=VERSION, DM_ENV_FILE=str(config), DM_SHADER_FILES="1",
         DM_PSO_GPUS="none", DM_LANG="en-US",
@@ -321,7 +321,7 @@ def build(args):
 
 
 def main():
-    global GAME, VERSION, PACKAGE, INPUT_SHA256, CONTROL_SHA256, SHADER_COUNT, SHADER_IPA_SHA256
+    global GAME, VERSION, PACKAGE, INPUT_SHA256, CONTROL_SHA256, SHADER_COUNT, SHADER_IPA_SHA256, COMMIT
     parser = argparse.ArgumentParser()
     for name in ("repo", "archive", "control", "work", "output"):
         parser.add_argument(name, type=lambda path: Path(path).resolve())
@@ -332,12 +332,28 @@ def main():
     parser.add_argument("--one-piece", action="store_true")
     parser.add_argument("--monster-hunter", action="store_true")
     parser.add_argument("--mhr-money-menu", action="store_true")
+    parser.add_argument("--demon-slayer", action="store_true")
+    parser.add_argument("--expected-input-sha")
     args = parser.parse_args()
     if args.mhr_money_menu and not args.monster_hunter:
         parser.error("The MHR money menu requires --monster-hunter")
     if args.monster_hunter and (args.one_piece or args.cheat_menu or args.money_menu):
         parser.error("MHR cannot be combined with another game's options")
-    if args.monster_hunter:
+    if args.demon_slayer:
+        if args.one_piece or args.monster_hunter or args.cheat_menu or args.money_menu or args.mhr_money_menu or args.shader_ipa:
+            parser.error("Demon Slayer uses a normal build only and cannot mix other title options")
+        if not re.fullmatch(r"[0-9a-f]{64}", args.expected_input_sha or ""):
+            parser.error("Demon Slayer requires the preparation job's verified input SHA-256")
+        GAME, VERSION, PACKAGE = "0100AD80208A8000", "1.81", "v983040"
+        COMMIT = "1dae211a99e0089a096396001ecb1a65d6c11beb"
+        INPUT_SHA256 = args.expected_input_sha
+        CONTROL_SHA256 = "15b9214ec22b28bc9718580e0b8770d1ecbfeb873677c9915b52845adef72fee"
+        with ZipFile(args.archive) as bundle:
+            import json
+            SHADER_COUNT = json.loads(bundle.read("build-inputs.json"))["shader_count"]
+        if not isinstance(SHADER_COUNT, int) or not 1 <= SHADER_COUNT <= 500000:
+            parser.error("Invalid prepared shader count")
+    elif args.monster_hunter:
         GAME, VERSION, PACKAGE = "0100B04011742000", "16.0.2", "v2228224"
         INPUT_SHA256 = "6a4332ee353256bb081de853435a603ee7de075b93b5ca4c742ca3c9e2df8ef4"
         CONTROL_SHA256 = "3e917dffa0e7657c896ca96478b4835a681ccd1786139a8dc4b64976bdf71f48"

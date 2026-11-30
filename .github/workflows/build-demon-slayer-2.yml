@@ -1,0 +1,178 @@
+name: Build Demon Slayer 2 normal iOS IPA
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+  HOMEBREW_NO_AUTO_UPDATE: '1'
+  BUILD_STORAGE: Watel2/Port_Game-build-private
+jobs:
+  prepare:
+    if: ${{ github.ref_name == github.event.repository.default_branch }}
+    runs-on: xcode-27
+    timeout-minutes: 120
+    outputs:
+      input_sha: ${{ steps.prepare.outputs.input_sha }}
+      shader_count: ${{ steps.prepare.outputs.shader_count }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: seedds/nxnative
+          ref: 1dae211a99e0089a096396001ecb1a65d6c11beb
+          path: nxnative
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.14'
+          architecture: arm64
+      - name: Prepare Apple build tools
+        run: |
+          df -h "$RUNNER_TEMP"
+          xcodebuild -version
+          xcodebuild -downloadComponent MetalToolchain
+          brew install xcodegen zstd glslang
+          python -m pip install lz4 'capstone>=5,<6' fonttools zbic
+      - name: Fetch verified private XCI-derived inputs
+        env:
+          GH_TOKEN: ${{ secrets.PORTGAME_PRIVATE_BUILD_TOKEN }}
+        run: |
+          test "$(gh repo view "$BUILD_STORAGE" --json visibility --jq '.visibility')" = PRIVATE
+          mkdir -p "$RUNNER_TEMP/ds2-download" "$RUNNER_TEMP/ds2-work"
+          gh release download ds2-full-inputs-v983040-xci -R "$BUILD_STORAGE" \
+            --pattern 'demon-input.part.*' --pattern SHA256SUMS.txt --pattern build-inputs.json -D "$RUNNER_TEMP/ds2-download"
+          cd "$RUNNER_TEMP/ds2-download"
+          shasum -a 256 -c SHA256SUMS.txt
+          cat demon-input.part.* | tar -xf - -C "$RUNNER_TEMP/ds2-work"
+          rm demon-input.part.*
+      - name: Create private preparation heartbeat
+        env:
+          GH_TOKEN: ${{ secrets.PORTGAME_PRIVATE_BUILD_TOKEN }}
+        run: |
+          printf '{"state":"preparing","name":"Preparing verified game data"}\n' > "$RUNNER_TEMP/ds2-status.json"
+          gh release create "ds2-progress-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" "$RUNNER_TEMP/ds2-status.json" \
+            -R "$BUILD_STORAGE" --title 'Demon Slayer 2 build progress' --notes 'Private measured build progress.' --draft
+      - name: Prepare version-specific shader and code inputs
+        id: prepare
+        env:
+          J: '4'
+          DMSH_PROCS: '4'
+          PRIVATE_STORAGE_TOKEN: ${{ secrets.PORTGAME_PRIVATE_BUILD_TOKEN }}
+        run: |
+          (
+            export GH_TOKEN="$PRIVATE_STORAGE_TOKEN"
+            while sleep 55; do
+              gh release upload "ds2-progress-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" "$RUNNER_TEMP/ds2-status.json" \
+                -R "$BUILD_STORAGE" --clobber || true
+            done
+          ) &
+          monitor=$!
+          trap 'kill "$monitor" 2>/dev/null || true' EXIT
+          env -u PRIVATE_STORAGE_TOKEN python -u .github/scripts/prepare_demon_build.py \
+            nxnative "$RUNNER_TEMP/ds2-work" "$RUNNER_TEMP/ds2-download/build-inputs.json" \
+            "$RUNNER_TEMP/ds2-thin" "$RUNNER_TEMP/ds2-status.json"
+      - name: Store prepared thin inputs privately
+        env:
+          GH_TOKEN: ${{ secrets.PORTGAME_PRIVATE_BUILD_TOKEN }}
+        run: |
+          python .github/scripts/publish_private_build.py "$BUILD_STORAGE" "ds2-thin-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
+            "$RUNNER_TEMP/ds2-thin" DemonSlayer2-1.81-build-inputs.zip control.nacp preparation-report.json
+      - name: Save preparation diagnostics privately
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.PORTGAME_PRIVATE_BUILD_TOKEN }}
+        run: |
+          if [[ -f "$RUNNER_TEMP/ds2-status.json" ]]; then
+            gh release upload "ds2-progress-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" "$RUNNER_TEMP/ds2-status.json" \
+              -R "$BUILD_STORAGE" --clobber || true
+          fi
+          if [[ -d "$RUNNER_TEMP/ds2-work/logs" ]]; then
+            tar -czf "$RUNNER_TEMP/ds2-prepare-logs.tar.gz" -C "$RUNNER_TEMP/ds2-work" logs
+            gh release upload "ds2-progress-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" "$RUNNER_TEMP/ds2-prepare-logs.tar.gz" \
+              -R "$BUILD_STORAGE" --clobber || true
+          fi
+  compile:
+    needs: prepare
+    runs-on: xcode-27
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: seedds/nxnative
+          ref: 1dae211a99e0089a096396001ecb1a65d6c11beb
+          path: nxnative
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.14'
+          architecture: arm64
+      - name: Fetch prepared shader inputs
+        env:
+          GH_TOKEN: ${{ secrets.PORTGAME_PRIVATE_BUILD_TOKEN }}
+          EXPECTED_SHA: ${{ needs.prepare.outputs.input_sha }}
+        run: |
+          test "$(gh repo view "$BUILD_STORAGE" --json visibility --jq '.visibility')" = PRIVATE
+          mkdir -p "$RUNNER_TEMP/ds2-thin"
+          gh release download "ds2-thin-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" -R "$BUILD_STORAGE" \
+            -p 'DemonSlayer2-1.81-build-inputs.zip*' -p control.nacp -p SHA256SUMS.txt -D "$RUNNER_TEMP/ds2-thin"
+          cd "$RUNNER_TEMP/ds2-thin"
+          if [[ -f DemonSlayer2-1.81-build-inputs.zip.part.aa ]]; then
+            cat DemonSlayer2-1.81-build-inputs.zip.part.* > DemonSlayer2-1.81-build-inputs.zip
+            rm DemonSlayer2-1.81-build-inputs.zip.part.*
+          fi
+          echo "$EXPECTED_SHA  DemonSlayer2-1.81-build-inputs.zip" | shasum -a 256 -c -
+      - name: Prepare Xcode and Metal
+        run: |
+          df -h "$RUNNER_TEMP"
+          xcodebuild -downloadComponent MetalToolchain
+          brew install xcodegen zstd glslang
+          python -m pip install lz4 'capstone>=5,<6' fonttools zbic
+      - name: Build normal separate-data IPA
+        env:
+          J: '4'
+          DMSH_PROCS: '4'
+          EXPECTED_SHA: ${{ needs.prepare.outputs.input_sha }}
+          PRIVATE_STORAGE_TOKEN: ${{ secrets.PORTGAME_PRIVATE_BUILD_TOKEN }}
+        run: |
+          printf '{"state":"building","name":"Compiling normal iOS port"}\n' > "$RUNNER_TEMP/ds2-status.json"
+          (
+            export GH_TOKEN="$PRIVATE_STORAGE_TOKEN"
+            while sleep 55; do
+              gh release upload "ds2-progress-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" "$RUNNER_TEMP/ds2-status.json" \
+                -R "$BUILD_STORAGE" --clobber || true
+            done
+          ) &
+          monitor=$!
+          trap 'kill "$monitor" 2>/dev/null || true' EXIT
+          env -u PRIVATE_STORAGE_TOKEN python -u .github/scripts/run_demon_thin.py \
+            "$RUNNER_TEMP/ds2-status.json" "$RUNNER_TEMP/ds2-build/shader/progress.json" -- \
+            python -u .github/scripts/build_thin_ipa.py nxnative \
+            "$RUNNER_TEMP/ds2-thin/DemonSlayer2-1.81-build-inputs.zip" "$RUNNER_TEMP/ds2-thin/control.nacp" \
+            "$RUNNER_TEMP/ds2-build" "$RUNNER_TEMP/ds2-output/DemonSlayer2-1.81-unsigned.ipa" \
+            --demon-slayer --expected-input-sha "$EXPECTED_SHA"
+      - name: Publish verified normal IPA privately
+        env:
+          GH_TOKEN: ${{ secrets.PORTGAME_PRIVATE_BUILD_TOKEN }}
+        run: |
+          python .github/scripts/publish_private_build.py "$BUILD_STORAGE" "ds2-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
+            "$RUNNER_TEMP/ds2-output" DemonSlayer2-1.81-unsigned.ipa
+      - name: Save compile diagnostics privately
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.PORTGAME_PRIVATE_BUILD_TOKEN }}
+        run: |
+          if [[ -f "$RUNNER_TEMP/ds2-status.json" ]]; then
+            gh release upload "ds2-progress-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" "$RUNNER_TEMP/ds2-status.json" \
+              -R "$BUILD_STORAGE" --clobber || true
+          fi
+          if [[ -d "$RUNNER_TEMP/ds2-build/logs" ]]; then
+            tar -czf "$RUNNER_TEMP/ds2-compile-logs.tar.gz" -C "$RUNNER_TEMP/ds2-build" logs
+            gh release upload "ds2-progress-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" "$RUNNER_TEMP/ds2-compile-logs.tar.gz" \
+              -R "$BUILD_STORAGE" --clobber || true
+          fi
