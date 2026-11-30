@@ -18,5 +18,7 @@ for p,(w,) in enumerate(struct.iter_unpack('<I',bytes(b[:m.text_end]))):
    i=bisect.bisect_right(starts,pc)-1;fn=rs[i] if i>=0 and pc<rs[i][1] else None
    out.append(dict(pc=hex(pc),load=hex(q),function=[hex(x) for x in fn] if fn else None,assembly='\n'.join(f'{x.address:08x} {x.mnemonic} {x.op_str}' for x in cs.disasm(bytes(b[max(0,pc-12):pc+112]),max(0,pc-12)))))
 (work/'money-candidates.json').write_text(json.dumps(out,indent=2),encoding='utf-8')
-print('Global pointer references:',len(out))
-for x in out:print(json.dumps(x))
+print('Global pointer references:',len(out),'saved to',work/'money-candidates.json')
+wallet=[x for x in out if '#0x58]' in x['assembly'] and '#0x18]' in x['assembly']]
+print('Wallet-chain candidates:',len(wallet))
+for x in wallet[:3]:print(json.dumps(x))
