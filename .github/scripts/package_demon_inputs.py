@@ -76,6 +76,6 @@ with tarfile.open(fileobj=writer, mode='w|') as archive:
         assert path.name.lower() not in {'prod.keys', 'title.keys'}
         archive.add(path, arcname=name, recursive=False)
 writer.finish()
-(dest / 'SHA256SUMS.txt').write_text(''.join(r['sha256'] + '  ' + r['name'] + '\n' for r in writer.records), encoding='ascii')
+(dest / 'SHA256SUMS.txt').write_text(''.join(r['sha256'] + '  ' + r['name'] + '\n' for r in writer.records), encoding='ascii', newline='\n')
 (dest / 'parts.json').write_text(json.dumps(writer.records, indent=2), encoding='utf-8')
 print(json.dumps(manifest, indent=2), flush=True)

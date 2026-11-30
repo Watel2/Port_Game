@@ -47,7 +47,7 @@ jobs:
           gh release download ds2-full-inputs-v983040-xci -R "$BUILD_STORAGE" \
             --pattern 'demon-input.part.*' --pattern SHA256SUMS.txt --pattern build-inputs.json -D "$RUNNER_TEMP/ds2-download"
           cd "$RUNNER_TEMP/ds2-download"
-          shasum -a 256 -c SHA256SUMS.txt
+          python "$GITHUB_WORKSPACE/.github/scripts/verify_demon_parts.py" .
           cat demon-input.part.* | tar -xf - -C "$RUNNER_TEMP/ds2-work"
           rm demon-input.part.*
       - name: Create private preparation heartbeat
