@@ -153,7 +153,11 @@ def prepare(args):
     profiles = importlib.import_module("game")
     inputs = args.work / "input"
     read_inputs(args.archive, inputs)
-    identity = upstream.romfs_image.parse_identity((inputs / "romfs.id").read_text().strip())
+    identity_path = inputs / "romfs.id"
+    # The host's C reader treats a CR before LF as part of the index token.
+    # Archives prepared on Windows must be canonicalized before bundle packing.
+    identity_text = identity_path.read_text(encoding="ascii").strip()
+    identity = upstream.romfs_image.parse_identity(identity_text)
     if (
         identity.get("title") != GAME
         or identity.get("version") != VERSION
@@ -162,6 +166,7 @@ def prepare(args):
         or identity.get("size", 0) <= 0
     ):
         raise ValueError("RomFS identity does not match this build")
+    identity_path.write_bytes((identity_text + "\n").encode("ascii"))
     if upstream.pack_dump.program_id(inputs / "exefs/main.npdm") != int(GAME, 16):
         raise ValueError("ExeFS belongs to a different title")
 
@@ -199,7 +204,10 @@ def verify_ipa(output, identity_path, money_menu=False):
         names = bundle.namelist()
         if app + "Info.plist" not in names or app + "DmIOS" not in names:
             raise ValueError("The IPA does not contain the iOS application")
-        if bundle.read(app + "romfs.id").strip() != identity_path.read_bytes().strip():
+        packed_identity = bundle.read(app + "romfs.id")
+        if b"\r" in packed_identity or not packed_identity.endswith(b"\n"):
+            raise ValueError("The IPA RomFS identity must use ASCII LF line endings")
+        if packed_identity != identity_path.read_bytes():
             raise ValueError("The IPA contains a different RomFS identity")
         if hashlib.sha256(bundle.read(app + "dm/control.nacp")).hexdigest() != CONTROL_SHA256:
             raise ValueError("The IPA does not contain the expected control metadata")
