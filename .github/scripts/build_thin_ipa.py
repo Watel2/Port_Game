@@ -198,7 +198,7 @@ def prepare(args):
     return upstream, profile, game_dir, shader_dir, env
 
 
-def verify_ipa(output, identity_path, money_menu=False):
+def verify_ipa(output, identity_path, money_menu=False, expected_shader_keys=None):
     with ZipFile(output) as bundle:
         app = "Payload/DmIOS.app/"
         names = bundle.namelist()
@@ -217,7 +217,10 @@ def verify_ipa(output, identity_path, money_menu=False):
         if any(name == app + "romfs.img" or name.startswith(app + "romfs/") for name in names):
             raise ValueError("The IPA unexpectedly contains the full game data")
         shaders = sum(name.startswith(app + "msl/") and name.endswith("_b.metallib") for name in names)
-        if shaders != SHADER_COUNT:
+        if expected_shader_keys is not None:
+            from verify_shader_inventory import verify_shader_inventory
+            verify_shader_inventory(bundle, expected_shader_keys)
+        elif shaders != SHADER_COUNT:
             raise ValueError(f"Expected {SHADER_COUNT} shader libraries, found {shaders}")
         if money_menu and b"[pw4-cheats]" not in bundle.read(app + "DmIOS"):
             raise ValueError("The One Piece money menu is missing from the iOS executable")
@@ -321,7 +324,13 @@ def build(args):
     )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run(["bash", str(pack), str(args.output)], env=env, check=True)
-    verify_ipa(args.output, identity, money_menu=args.money_menu)
+    expected_keys = None
+    if args.demon_slayer:
+        from verify_shader_inventory import shader_keys
+        expected_keys = shader_keys(profile.table('shader_map.tsv').read_text())
+        if len(expected_keys) != SHADER_COUNT:
+            raise ValueError('Prepared shader keys do not match the declared count')
+    verify_ipa(args.output, identity, money_menu=args.money_menu, expected_shader_keys=expected_keys)
     if args.mhr_money_menu:
         with ZipFile(args.output) as bundle:
             if b"[mhr-money]" not in bundle.read("Payload/DmIOS.app/DmIOS"):

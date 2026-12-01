@@ -1,6 +1,13 @@
 name: Build Demon Slayer 2 normal iOS IPA
 on:
   workflow_dispatch:
+    inputs:
+      prepared_tag:
+        description: 'Optional verified private thin-input release for compile recovery'
+        default: ''
+      input_sha:
+        description: 'SHA-256 of the prepared input ZIP (required with prepared_tag)'
+        default: ''
 permissions:
   contents: read
 env:
@@ -9,7 +16,7 @@ env:
   BUILD_STORAGE: Watel2/Port_Game-build-private
 jobs:
   prepare:
-    if: ${{ github.ref_name == github.event.repository.default_branch }}
+    if: ${{ github.ref_name == github.event.repository.default_branch && inputs.prepared_tag == '' }}
     runs-on: xcode-27
     timeout-minutes: 120
     outputs:
@@ -66,10 +73,12 @@ jobs:
           DMSH_PROCS: '4'
           PRIVATE_STORAGE_TOKEN: ${{ secrets.PORTGAME_PRIVATE_BUILD_TOKEN }}
         run: |
+          mkdir -p "$RUNNER_TEMP/ds2-heartbeat"
           (
             export GH_TOKEN="$PRIVATE_STORAGE_TOKEN"
             while sleep 55; do
-              gh release upload "ds2-progress-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" "$RUNNER_TEMP/ds2-status.json" \
+              cp "$RUNNER_TEMP/ds2-status.json" "$RUNNER_TEMP/ds2-heartbeat/ds2-status.json"
+              gh release upload "ds2-progress-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" "$RUNNER_TEMP/ds2-heartbeat/ds2-status.json" \
                 -R "$BUILD_STORAGE" --clobber || true
             done
           ) &
@@ -102,6 +111,7 @@ jobs:
           fi
   compile:
     needs: prepare
+    if: ${{ !cancelled() && github.ref_name == github.event.repository.default_branch && (needs.prepare.result == 'success' || inputs.prepared_tag != '') }}
     runs-on: xcode-27
     timeout-minutes: 360
     steps:
@@ -121,11 +131,14 @@ jobs:
       - name: Fetch prepared shader inputs
         env:
           GH_TOKEN: ${{ secrets.PORTGAME_PRIVATE_BUILD_TOKEN }}
-          EXPECTED_SHA: ${{ needs.prepare.outputs.input_sha }}
+          EXPECTED_SHA: ${{ inputs.input_sha || needs.prepare.outputs.input_sha }}
+          PREPARED_TAG: ${{ inputs.prepared_tag || needs.prepare.outputs.input_tag }}
         run: |
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{64}$ ]]
+          [[ "$PREPARED_TAG" =~ ^ds2-thin-[0-9]+-[0-9]+$ ]]
           test "$(gh repo view "$BUILD_STORAGE" --json visibility --jq '.visibility')" = PRIVATE
           mkdir -p "$RUNNER_TEMP/ds2-thin"
-          gh release download "${{ needs.prepare.outputs.input_tag }}" -R "$BUILD_STORAGE" \
+          gh release download "$PREPARED_TAG" -R "$BUILD_STORAGE" \
             -p 'DemonSlayer2-1.81-build-inputs.zip*' -p control.nacp -p SHA256SUMS.txt -D "$RUNNER_TEMP/ds2-thin"
           cd "$RUNNER_TEMP/ds2-thin"
           if [[ -f DemonSlayer2-1.81-build-inputs.zip.part.aa ]]; then
@@ -139,18 +152,28 @@ jobs:
           xcodebuild -downloadComponent MetalToolchain
           brew install xcodegen zstd glslang
           python -m pip install lz4 'capstone>=5,<6' fonttools zbic
+      - name: Create recovery progress release
+        if: ${{ inputs.prepared_tag != '' }}
+        env:
+          GH_TOKEN: ${{ secrets.PORTGAME_PRIVATE_BUILD_TOKEN }}
+        run: |
+          printf '{"state":"building","name":"Starting compile recovery"}\n' > "$RUNNER_TEMP/ds2-status.json"
+          gh release create "ds2-progress-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" "$RUNNER_TEMP/ds2-status.json" \
+            -R "$BUILD_STORAGE" --title 'Demon Slayer 2 recovery progress' --notes 'Private build progress.' --draft
       - name: Build normal separate-data IPA
         env:
           J: '4'
           DMSH_PROCS: '4'
-          EXPECTED_SHA: ${{ needs.prepare.outputs.input_sha }}
+          EXPECTED_SHA: ${{ inputs.input_sha || needs.prepare.outputs.input_sha }}
           PRIVATE_STORAGE_TOKEN: ${{ secrets.PORTGAME_PRIVATE_BUILD_TOKEN }}
         run: |
           printf '{"state":"building","name":"Compiling normal iOS port"}\n' > "$RUNNER_TEMP/ds2-status.json"
+          mkdir -p "$RUNNER_TEMP/ds2-heartbeat"
           (
             export GH_TOKEN="$PRIVATE_STORAGE_TOKEN"
             while sleep 55; do
-              gh release upload "${{ needs.prepare.outputs.progress_tag }}" "$RUNNER_TEMP/ds2-status.json" \
+              cp "$RUNNER_TEMP/ds2-status.json" "$RUNNER_TEMP/ds2-heartbeat/ds2-status.json"
+              gh release upload "${{ needs.prepare.outputs.progress_tag || format('ds2-progress-{0}-{1}', github.run_id, github.run_attempt) }}" "$RUNNER_TEMP/ds2-heartbeat/ds2-status.json" \
                 -R "$BUILD_STORAGE" --clobber || true
             done
           ) &
@@ -168,17 +191,27 @@ jobs:
         run: |
           python .github/scripts/publish_private_build.py "$BUILD_STORAGE" "ds2-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
             "$RUNNER_TEMP/ds2-output" DemonSlayer2-1.81-unsigned.ipa
+      - name: Preserve candidate IPA for recovery
+        if: ${{ failure() }}
+        env:
+          GH_TOKEN: ${{ secrets.PORTGAME_PRIVATE_BUILD_TOKEN }}
+        run: |
+          if [[ -s "$RUNNER_TEMP/ds2-output/DemonSlayer2-1.81-unsigned.ipa" ]]; then
+            printf 'UNVERIFIED candidate; never deliver without successful verification.\n' > "$RUNNER_TEMP/ds2-output/UNVERIFIED.txt"
+            python .github/scripts/publish_private_build.py "$BUILD_STORAGE" "ds2-candidate-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
+              "$RUNNER_TEMP/ds2-output" DemonSlayer2-1.81-unsigned.ipa UNVERIFIED.txt
+          fi
       - name: Save compile diagnostics privately
         if: always()
         env:
           GH_TOKEN: ${{ secrets.PORTGAME_PRIVATE_BUILD_TOKEN }}
         run: |
           if [[ -f "$RUNNER_TEMP/ds2-status.json" ]]; then
-            gh release upload "${{ needs.prepare.outputs.progress_tag }}" "$RUNNER_TEMP/ds2-status.json" \
+            gh release upload "${{ needs.prepare.outputs.progress_tag || format('ds2-progress-{0}-{1}', github.run_id, github.run_attempt) }}" "$RUNNER_TEMP/ds2-status.json" \
               -R "$BUILD_STORAGE" --clobber || true
           fi
           if [[ -d "$RUNNER_TEMP/ds2-build/logs" ]]; then
             tar -czf "$RUNNER_TEMP/ds2-compile-logs.tar.gz" -C "$RUNNER_TEMP/ds2-build" logs
-            gh release upload "${{ needs.prepare.outputs.progress_tag }}" "$RUNNER_TEMP/ds2-compile-logs.tar.gz" \
+            gh release upload "${{ needs.prepare.outputs.progress_tag || format('ds2-progress-{0}-{1}', github.run_id, github.run_attempt) }}" "$RUNNER_TEMP/ds2-compile-logs.tar.gz" \
               -R "$BUILD_STORAGE" --clobber || true
           fi
