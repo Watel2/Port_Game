@@ -169,10 +169,11 @@ def build(a):
     filename = f'Studio-{m["title_id"]}-{m["version"]}-unsigned.ipa'
     a.output.mkdir(parents=True,exist_ok=True)
     ipa = a.output / filename
+    progress_args = ['--progress','json'] if getattr(a,'json_progress',False) else []
     try:
         up.main(up.parse_args([str(a.work),'--platform','ios','--title-id',m['title_id'],
             '--package',f'v{m["package"]}','--romfs','separate','--shader-files','--keep-extracted',
-            '--work-dir',str(a.work),'-o',str(ipa)]))
+            '--work-dir',str(a.work),'-o',str(ipa)] + progress_args))
         report = verify_ipa(ipa,m,identity)
         (a.output/'verification.json').write_text(json.dumps(report,indent=2))
         print('IPA fully verified: ' + filename,flush=True)

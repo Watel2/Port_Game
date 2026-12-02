@@ -173,7 +173,7 @@ def build(repo, work, output, shader_release=''):
     common.verify_ipa = verify
     progress=PrivateProgress(work);progress.start()
     try:
-        common.build(argparse.Namespace(repo=repo,work=work,output=output))
+        common.build(argparse.Namespace(repo=repo,work=work,output=output,json_progress=True))
     finally:
         progress.close()
     old = output/f'Studio-{TITLE}-{VERSION}-unsigned.ipa'
