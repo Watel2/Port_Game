@@ -8,6 +8,7 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
 from zipfile import ZipFile
 import studio_game_build as common
 
@@ -64,6 +65,33 @@ def verify_gates(work):
                for off,oid,word,_ in GATES):
             return str(file)
     raise ValueError('Missing or incomplete rewritten Sparking ZERO observation table')
+
+class PrivateProgress:
+    """Publish stage counters privately while GitHub's live log API is closed."""
+    def __init__(self,work):
+        self.work=work;self.stop=threading.Event();self.thread=None
+    def start(self):
+        if not all(os.environ.get(k) for k in ('GH_TOKEN','GITHUB_RUN_ID','GITHUB_RUN_ATTEMPT','BUILD_STORAGE')):return
+        self.thread=threading.Thread(target=self.run,daemon=True);self.thread.start()
+    def run(self):
+        tag=f'sz-progress-{os.environ["GITHUB_RUN_ID"]}-{os.environ["GITHUB_RUN_ATTEMPT"]}'
+        repo=os.environ['BUILD_STORAGE'];last='';created=False
+        def gh(*args):
+            return subprocess.run(['gh','release',*args,'-R',repo],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=25).returncode
+        while not self.stop.wait(30):
+            try:
+                source=self.work/'status.json'
+                if not source.is_file():continue
+                text=source.read_text();json.loads(text)
+                if text==last:continue
+                snapshot=self.work/'live-status.json';snapshot.write_text(text)
+                if not created:
+                    created=(gh('view',tag)==0 or gh('create',tag,'--title',tag,'--notes','Private build-stage counters. Not an IPA.','--draft')==0)
+                if created and gh('upload',tag,str(snapshot),'--clobber')==0:last=text
+            except (OSError,ValueError,subprocess.SubprocessError):pass
+    def close(self):
+        self.stop.set()
+        if self.thread:self.thread.join(timeout=2)
 
 def reuse_shaders(repo, work, release, storage, manifest):
     assert re.fullmatch(r'studio-\d+-\d+', release), 'Invalid shader source release'
@@ -143,7 +171,11 @@ def build(repo, work, output, shader_release=''):
                           'Character unlock is a queued one-time save-state change; device gameplay remains untested.'])
         return report
     common.verify_ipa = verify
-    common.build(argparse.Namespace(repo=repo,work=work,output=output))
+    progress=PrivateProgress(work);progress.start()
+    try:
+        common.build(argparse.Namespace(repo=repo,work=work,output=output))
+    finally:
+        progress.close()
     old = output/f'Studio-{TITLE}-{VERSION}-unsigned.ipa'
     destination = output/f'DragonBallSparkingZero-{VERSION}-cheats-unsigned.ipa'
     old.replace(destination)
