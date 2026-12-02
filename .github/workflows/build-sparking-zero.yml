@@ -1,0 +1,101 @@
+name: Build Sparking ZERO separate data with toggle cheats
+on:
+  workflow_dispatch:
+    inputs:
+      input_tag:
+        description: Private verified input release
+        required: true
+      manifest_sha:
+        description: SHA-256 of build-manifest.json
+        required: true
+      input_repo:
+        description: Private input and IPA storage repository
+        required: true
+permissions:
+  contents: read
+jobs:
+  build:
+    if: ${{ github.ref_name == github.event.repository.default_branch }}
+    runs-on: xcode-27
+    timeout-minutes: 360
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+      J: '4'
+      DMSH_PROCS: '4'
+      BUILD_STORAGE: ${{ inputs.input_repo }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: seedds/nxnative
+          ref: 1dae211a99e0089a096396001ecb1a65d6c11beb
+          path: nxnative
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.14'
+          architecture: arm64
+      - name: Prepare Xcode and native build tools
+        run: |
+          df -h "$RUNNER_TEMP"
+          xcodebuild -version
+          xcodebuild -downloadComponent MetalToolchain
+          brew install xcodegen zstd glslang
+          python -m pip install lz4 'capstone>=5,<6' fonttools zbic
+      - name: Fetch and verify private extracted inputs
+        env:
+          GH_TOKEN: ${{ secrets.PORTGAME_PRIVATE_BUILD_TOKEN }}
+          INPUT_TAG: ${{ inputs.input_tag }}
+          MANIFEST_SHA: ${{ inputs.manifest_sha }}
+        run: |
+          python .github/scripts/studio_game_build.py fetch "$BUILD_STORAGE" "$INPUT_TAG" "$MANIFEST_SHA" "$RUNNER_TEMP/studio-work"
+      - name: Check portable cheat callback behavior
+        run: python .github/scripts/tests/test_sparking_zero_cheats.py
+      - name: Analyze game and build unsigned separate-data IPA
+        run: |
+          set -o pipefail
+          python -u .github/scripts/sparking_zero_build.py nxnative "$RUNNER_TEMP/studio-work" "$RUNNER_TEMP/studio-output" 2>&1 | tee "$RUNNER_TEMP/studio-build.log"
+      - name: Publish verified IPA privately
+        env:
+          GH_TOKEN: ${{ secrets.PORTGAME_PRIVATE_BUILD_TOKEN }}
+        run: |
+          python - <<'PY'
+          import os, subprocess
+          from pathlib import Path
+          folder=Path(os.environ['RUNNER_TEMP'])/'studio-output'
+          files=list(folder.glob('*.ipa'))
+          assert len(files)==1
+          subprocess.run(['python','.github/scripts/publish_private_build.py',os.environ['BUILD_STORAGE'],
+            f"studio-{os.environ['GITHUB_RUN_ID']}-{os.environ['GITHUB_RUN_ATTEMPT']}",str(folder),files[0].name,'verification.json'],check=True)
+          PY
+      - name: Preserve diagnostics and unfinished candidate privately
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.PORTGAME_PRIVATE_BUILD_TOKEN }}
+        run: |
+          python - <<'PY'
+          import os, pathlib, subprocess, tarfile
+          temp=pathlib.Path(os.environ['RUNNER_TEMP']); work=temp/'studio-work'
+          diagnostics=temp/'studio-diagnostics'; diagnostics.mkdir(exist_ok=True)
+          archive=diagnostics/'build-diagnostics.tar.gz'
+          with tarfile.open(archive,'w:gz') as t:
+            log=temp/'studio-build.log'
+            if log.is_file(): t.add(log,arcname=log.name)
+            for base in ('logs','profile','survey'):
+              folder=work/base
+              if folder.is_dir(): t.add(folder,arcname=base)
+            for file in work.rglob('survey.md'):
+              if file.is_file(): t.add(file,arcname=str(file.relative_to(work)))
+          subprocess.run(['python','.github/scripts/publish_private_build.py',os.environ['BUILD_STORAGE'],
+            f"studio-diagnostics-{os.environ['GITHUB_RUN_ID']}-{os.environ['GITHUB_RUN_ATTEMPT']}",str(diagnostics),archive.name],check=True)
+          output=temp/'studio-output'
+          if output.is_dir() and not (output/'verification.json').is_file():
+            candidates=list(output.glob('*.ipa'))
+            if candidates:
+              (output/'UNVERIFIED.txt').write_text('Unverified candidate; not for delivery.\n')
+              subprocess.run(['python','.github/scripts/publish_private_build.py',os.environ['BUILD_STORAGE'],
+                f"studio-candidate-{os.environ['GITHUB_RUN_ID']}-{os.environ['GITHUB_RUN_ATTEMPT']}",str(output),candidates[0].name,'UNVERIFIED.txt'],check=True)
+          PY
