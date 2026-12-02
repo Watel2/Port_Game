@@ -45,6 +45,29 @@ int main(void) {
     current=100; memcpy(task+4,&current,4); r[9]=100;
     sz_progress(r,SZ_FLAG(SZ_MASTERY),22,1); assert(r[9]==100); /* do not reduce */
     memset(r,0,sizeof(r)); sz_battle(r,127); sz_wallet(r,127); sz_progress(r,127,24,0);
+    uint8_t save[0x2c0]={0}, entries[5*20], original[sizeof(entries)];
+    memset(entries,0xff,sizeof(entries));
+    p=(uintptr_t)entries; memcpy(save+0x260,&p,8);
+    int32_t slots=5,capacity=5,bits=5,bitCapacity=128,freeSlots=2;
+    uint32_t allocation=0x15;
+    memcpy(save+0x268,&slots,4);memcpy(save+0x26c,&capacity,4);
+    memcpy(save+0x270,&allocation,4);memcpy(save+0x288,&bits,4);
+    memcpy(save+0x28c,&bitCapacity,4);memcpy(save+0x294,&freeSlots,4);
+    for(int i=0;i<5;i+=2){uint64_t name=i+1;memcpy(entries+i*20,&name,8);entries[i*20+8]=i==2?2:0;entries[i*20+9]=0;entries[i*20+10]=i==4?1:0;}
+    memcpy(original,entries,sizeof(entries));
+    entries[4*20+8]=9;
+    assert(sz_unlock_characters((uintptr_t)save)==-1);
+    assert(entries[8]==0); /* reject malformed tail before writing first slot */
+    entries[4*20+8]=3;
+    assert(sz_unlock_characters((uintptr_t)save)==2);
+    assert(entries[8]==1 && entries[9]==1 && entries[10]==0);
+    assert(entries[4*20+8]==1 && entries[4*20+9]==1 && entries[4*20+10]==1);
+    assert(entries[2*20+8]==2 && entries[2*20+9]==0); /* preserve existing unlocked */
+    assert(!memcmp(entries+20,original+20,20)); /* deleted slot untouched */
+    assert(!memcmp(entries+60,original+60,20));
+    assert(sz_unlock_characters((uintptr_t)save)==0); /* idempotent */
+    slots=8193;memcpy(save+0x268,&slots,4);assert(sz_unlock_characters((uintptr_t)save)==-1);
+    assert(sz_unlock_characters(0)==-1);
     puts("Sparking ZERO callback guards, toggles and field boundaries passed");
 }
 '''

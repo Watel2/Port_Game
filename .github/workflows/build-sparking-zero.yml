@@ -11,6 +11,10 @@ on:
       input_repo:
         description: Private input and IPA storage repository
         required: true
+      shader_release:
+        description: Optional verified private shader IPA release from the same game build
+        required: false
+        default: ''
 permissions:
   contents: read
 jobs:
@@ -55,9 +59,12 @@ jobs:
       - name: Check portable cheat callback behavior
         run: python .github/scripts/tests/test_sparking_zero_cheats.py
       - name: Analyze game and build unsigned separate-data IPA
+        env:
+          GH_TOKEN: ${{ secrets.PORTGAME_PRIVATE_BUILD_TOKEN }}
+          SHADER_RELEASE: ${{ inputs.shader_release }}
         run: |
           set -o pipefail
-          python -u .github/scripts/sparking_zero_build.py nxnative "$RUNNER_TEMP/studio-work" "$RUNNER_TEMP/studio-output" 2>&1 | tee "$RUNNER_TEMP/studio-build.log"
+          python -u .github/scripts/sparking_zero_build.py nxnative "$RUNNER_TEMP/studio-work" "$RUNNER_TEMP/studio-output" --reuse-shader-release "$SHADER_RELEASE" 2>&1 | tee "$RUNNER_TEMP/studio-build.log"
       - name: Publish verified IPA privately
         env:
           GH_TOKEN: ${{ secrets.PORTGAME_PRIVATE_BUILD_TOKEN }}

@@ -1,8 +1,12 @@
 """Build-gated Sparking ZERO iOS cheats on the standard upstream pipeline."""
 import argparse
 import json
+import os
+import plistlib
 from pathlib import Path
+import re
 import shutil
+import subprocess
 import sys
 from zipfile import ZipFile
 import studio_game_build as common
@@ -19,6 +23,8 @@ GATES = (
     (0x1984aa4, 32 | (24 << 8), 'b9000509', 'Order progress, summed path'),
     (0x1985f78, 33 | (24 << 8), 'b9000509', 'Order progress, event path 3'),
     (0x1986d50, 34, 'b9000509', 'Four-step records in the supplied mastery dispatch path'),
+    (0x1b1416c, 35, 'b9428809', 'CharacterDataList count entry: consume queued unlock action'),
+    (0x1b14744, 36, 'f941400d', 'Filtered CharacterDataList count: consume queued unlock action'),
 )
 
 def replace(path, old, new):
@@ -37,7 +43,7 @@ def install(repo, main):
     ios = repo/'dm/ios/Sources'
     for name in ('SparkingZeroCheatCore.h','SparkingZeroCheatMenu.h','SparkingZeroCheatMenu.m'):
         shutil.copyfile(source/name, ios/name)
-    replace(repo/'dm/host/dm.h', 'OBS_MAX = 27', 'OBS_MAX = 35')
+    replace(repo/'dm/host/dm.h', 'OBS_MAX = 27', 'OBS_MAX = 37')
     replace(ios/'DmIOS-Bridging-Header.h', '#include "save_sync.h"',
             '#include "save_sync.h"\n#import "SparkingZeroCheatMenu.h"')
     replace(ios/'GameMenu.swift', '    return items\n',
@@ -48,7 +54,7 @@ def install(repo, main):
     # The engine scales simulation with this setting; 30 is its original
     # Switch cadence. The in-app frame-rate picker remains available.
     replace(profile.parent/'game.tsv', 'fps_target\t60\n', 'fps_target\t30\n')
-    print('Sparking ZERO: exact Build ID and all eight original instructions verified', flush=True)
+    print(f'Sparking ZERO: exact Build ID and all {len(GATES)} original instructions verified', flush=True)
 
 def verify_gates(work):
     matches = list(work.rglob('main.obs.tsv'))
@@ -59,10 +65,66 @@ def verify_gates(work):
             return str(file)
     raise ValueError('Missing or incomplete rewritten Sparking ZERO observation table')
 
-def build(repo, work, output):
+def reuse_shaders(repo, work, release, storage, manifest):
+    assert re.fullmatch(r'studio-\d+-\d+', release), 'Invalid shader source release'
+    assert json.loads(subprocess.check_output(['gh','api','repos/'+storage]))['private']
+    folder=work/'shader-reuse-download';folder.mkdir()
+    filename=f'DragonBallSparkingZero-{VERSION}-cheats-unsigned.ipa'
+    subprocess.run(['gh','release','download',release,'-R',storage,'-p',filename+'*',
+                    '-p','SHA256SUMS.txt','-p','verification.json','-D',str(folder)],check=True)
+    sums=(folder/'SHA256SUMS.txt').read_text().splitlines()
+    expected=[line.split()[0] for line in sums if line.split()[1]==filename]
+    assert len(expected)==1 and re.fullmatch('[0-9a-f]{64}',expected[0])
+    source=folder/filename
+    if not source.exists():
+        parts=sorted(folder.glob(filename+'.part.*'));assert parts
+        for i,part in enumerate(parts):
+            assert part.name==filename+'.part.'+chr(97+i//26)+chr(97+i%26)
+        with source.open('xb') as dst:
+            for part in parts:
+                with part.open('rb') as src: shutil.copyfileobj(src,dst,8<<20)
+                part.unlink()
+    assert common.digest(source)==expected[0], 'Shader-source IPA checksum mismatch'
+    verified=json.loads((folder/'verification.json').read_text())
+    assert verified['sha256']==expected[0] and verified['build_id']==BUILD
+    assert verified['build_mode']=='cheats' and verified['version']==VERSION
+    destination=work/'reused-ios-shaders';destination.mkdir()
+    sys.path[:0]=[str(repo/r) for r in ('scripts','dm/tools','dm/games')]
+    import build_ipa_from_nsp as up
+    def use_previous(*args,**kwargs):
+        profile=args[6]
+        prefix='Payload/DmIOS.app/'
+        with ZipFile(source) as z:
+            info=plistlib.loads(z.read(prefix+'Info.plist'))
+            assert info['CFBundleIdentifier']=='org.nxnative.'+TITLE.lower()
+            assert info['CFBundleShortVersionString']==VERSION
+            text=z.read(prefix+'dm/main.obs.tsv').decode()
+            assert BUILD in text
+            image=work/f'extract/v{manifest["package"]}/RomFS.img'
+            identity=up.romfs_image.identity(image,TITLE,VERSION,f'v{manifest["package"]}')
+            assert z.read(prefix+'romfs.id').strip()==identity.encode('ascii')
+            count=0
+            for item in z.infolist():
+                if item.is_dir() or not item.filename.startswith(prefix+'msl/'):continue
+                path=destination/item.filename.removeprefix(prefix+'msl/')
+                assert path.resolve().is_relative_to(destination.resolve())
+                path.parent.mkdir(parents=True,exist_ok=True)
+                with z.open(item) as src,path.open('wb') as dst:shutil.copyfileobj(src,dst,8<<20)
+                count+=item.filename.endswith('_b.metallib')
+            assert count>1000, 'Incomplete source shader libraries'
+            for name in ('c1_full.tsv','cb_extent.tsv'):
+                (profile.dir/name).write_bytes(z.read(prefix+'dm/'+name))
+        source.unlink()
+        print(f'Reused {count} verified iOS Metal libraries from {release}',flush=True)
+        return destination
+    up.build_shaders=use_previous
+
+def build(repo, work, output, shader_release=''):
     m = json.loads((work/'build-manifest.json').read_text())
     assert (m['title_id'],m['version'],m['package'],m['build_id']) == (TITLE,VERSION,327680,BUILD)
     install(repo, work/'extract/v327680/ExeFS/main')
+    if shader_release:
+        reuse_shaders(repo,work,shader_release,os.environ['BUILD_STORAGE'],m)
     original = common.verify_ipa
     def verify(path, manifest, identity):
         gates = verify_gates(work)
@@ -77,7 +139,8 @@ def build(repo, work, output):
             gates_verified=len(GATES),observation_hooks=GATES,fps_target=30,device_tested=False,
             limitations=['Battle actor selection follows the supplied original cheat; player-only behavior is unverified.',
                           'Orders uses the live task cap; the unsafe original record+0xa store is omitted.',
-                          'Mastery is experimental and restricted to records whose configured cap is four.'])
+                          'Mastery is experimental and restricted to records whose configured cap is four.',
+                          'Character unlock is a queued one-time save-state change; device gameplay remains untested.'])
         return report
     common.verify_ipa = verify
     common.build(argparse.Namespace(repo=repo,work=work,output=output))
@@ -92,4 +155,5 @@ def build(repo, work, output):
 if __name__ == '__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('repo',type=Path); parser.add_argument('work',type=Path); parser.add_argument('output',type=Path)
-    a=parser.parse_args(); build(a.repo.resolve(),a.work.resolve(),a.output.resolve())
+    parser.add_argument('--reuse-shader-release',default='')
+    a=parser.parse_args(); build(a.repo.resolve(),a.work.resolve(),a.output.resolve(),a.reuse_shader_release)
