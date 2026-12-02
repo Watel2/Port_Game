@@ -69,9 +69,12 @@ def build(repo, work, output):
         report = original(path,manifest,identity)
         with ZipFile(path) as z:
             raw = z.read('Payload/DmIOS.app/DmIOS')
-            assert b'SparkingZeroShowCheatMenu' in raw, 'Cheat UI missing from Mach-O'
+            assert (b'SparkingZeroShowCheatMenu' in raw or b'Sparking ZERO Cheats' in raw), 'Cheat UI missing from Mach-O'
+            lines=z.read('Payload/DmIOS.app/dm/main.obs.tsv').decode().splitlines()
+            assert all(any(line.startswith(f'{off:#x}\t{oid}\t{word}\t') for line in lines)
+                       for off,oid,word,_ in GATES), 'Packaged observation gates are incomplete'
         report.update(build_mode='cheats',build_id=BUILD,cheats_default='off',
-            gates_verified=len(GATES),fps_target=30,device_tested=False,
+            gates_verified=len(GATES),observation_hooks=GATES,fps_target=30,device_tested=False,
             limitations=['Battle actor selection follows the supplied original cheat; player-only behavior is unverified.',
                           'Orders uses the live task cap; the unsafe original record+0xa store is omitted.',
                           'Mastery is experimental and restricted to records whose configured cap is four.'])
