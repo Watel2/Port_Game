@@ -1,4 +1,4 @@
-name: Build Demon Slayer 2 1.81 with toggle cheats
+name: Build Demon Slayer 2 1.81 cheats and character unlock
 on:
   workflow_dispatch:
 permissions:
@@ -50,14 +50,14 @@ jobs:
           mkdir -p "$RUNNER_TEMP/ds2-cheat-output"
           python -u .github/scripts/demon_cheat_build.py build nxnative \
             "$RUNNER_TEMP/ds2-thin/DemonSlayer2-1.81-build-inputs.zip" "$RUNNER_TEMP/ds2-thin/control.nacp" \
-            "$RUNNER_TEMP/ds2-cheat-work" "$RUNNER_TEMP/ds2-cheat-output/DemonSlayer2-1.81-cheats-unsigned.ipa" \
+            "$RUNNER_TEMP/ds2-cheat-work" "$RUNNER_TEMP/ds2-cheat-output/DemonSlayer2-1.81-cheats-unlock-unsigned.ipa" \
             "$RUNNER_TEMP/ds2-shader-source/DemonSlayer2-1.81-unsigned.ipa" 2>&1 | tee "$RUNNER_TEMP/ds2-cheat-build.log"
       - name: Publish verified cheat IPA privately
         env:
           GH_TOKEN: ${{ secrets.PORTGAME_PRIVATE_BUILD_TOKEN }}
         run: |
           python .github/scripts/publish_private_build.py "$BUILD_STORAGE" "ds2-cheats-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
-            "$RUNNER_TEMP/ds2-cheat-output" DemonSlayer2-1.81-cheats-unsigned.ipa verification.json
+            "$RUNNER_TEMP/ds2-cheat-output" DemonSlayer2-1.81-cheats-unlock-unsigned.ipa verification.json
       - name: Preserve diagnostic logs privately
         if: always()
         env:

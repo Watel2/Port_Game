@@ -15,6 +15,11 @@ static void put32(uint8_t *p,int at,uint32_t v){memcpy(p+at,&v,4);}
 static void putf(uint8_t *p,int at,float v){memcpy(p+at,&v,4);}
 int main(void){
  uint64_t r[100]={0};uint8_t actor[0x400]={0};r[24]=(uintptr_t)actor;r[19]=(uintptr_t)actor;
+ r[0]=0;r[1]=123;ds_unlock_character(r,0);assert(r[0]==0&&r[1]==123);
+ ds_unlock_character(r,DS_FLAG(DS_HP));assert(r[0]==0);
+ ds_unlock_character(r,DS_FLAG(DS_UNLOCK_CHARACTERS));assert((r[0]&0xffff)==1&&r[1]==123);
+ r[0]=42;ds_unlock_character(r,DS_FLAG(DS_UNLOCK_CHARACTERS));assert(r[0]==42);
+ r[0]=0x10000;ds_unlock_character(r,DS_FLAG(DS_UNLOCK_CHARACTERS));assert((r[0]&0xffff)==1);
  put32(actor,0x20,7);putf(actor,0x58,20);putf(actor,0x5c,100);
  ds_health(r,0,7);assert(ds_float((uintptr_t)actor+0x58)==20);
  ds_health(r,DS_FLAG(DS_HP),UINT32_MAX);assert(ds_float((uintptr_t)actor+0x58)==20);

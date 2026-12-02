@@ -4,8 +4,15 @@
 #include <math.h>
 #include <limits.h>
 
-enum { DS_HP, DS_SKILL, DS_ULTIMATE, DS_SUPPORT, DS_KILL, DS_VIEW_POINTS, DS_GAIN_POINTS, DS_TIME, DS_FLAGS };
+enum { DS_HP, DS_SKILL, DS_ULTIMATE, DS_SUPPORT, DS_KILL, DS_VIEW_POINTS, DS_GAIN_POINTS, DS_TIME, DS_UNLOCK_CHARACTERS, DS_FLAGS };
 #define DS_FLAG(n) (1u<<(n))
+/* Character-select's own unlock-item quantity return only. The original
+   AND W24,W0,#0xffff and native eligibility-map writes still execute.
+   DLC lookup/skip happens earlier and is left untouched; no inventory/save
+   quantities, row defaults, costumes or entitlement records are changed. */
+static inline void ds_unlock_character(uint64_t *r,unsigned flags) {
+    if((flags&DS_FLAG(DS_UNLOCK_CHARACTERS))&&!(r[0]&0xffffu))r[0]=1;
+}
 /* Pinned dm/host/entry.S saves q0..q31 at frame+256, 16 bytes each,
    and restores them after gate_dispatch. Only the low float lane changes. */
 static inline float ds_fp(uint64_t *r,int n) {float f;memcpy(&f,(uint8_t *)r+256+n*16,4);return f;}
