@@ -1,0 +1,76 @@
+name: Build Demon Slayer 2 1.81 with toggle cheats
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    if: ${{ github.ref_name == github.event.repository.default_branch }}
+    runs-on: xcode-27
+    timeout-minutes: 180
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+      BUILD_STORAGE: Watel2/Port_Game-build-private
+      J: '4'
+      DMSH_PROCS: '4'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: seedds/nxnative
+          ref: 1dae211a99e0089a096396001ecb1a65d6c11beb
+          path: nxnative
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.14'
+          architecture: arm64
+      - name: Prepare Xcode and native tools
+        run: |
+          df -h "$RUNNER_TEMP"
+          xcodebuild -downloadComponent MetalToolchain
+          brew install xcodegen zstd glslang
+          python -m pip install lz4 'capstone>=5,<6' fonttools zbic
+          python .github/scripts/tests/test_demon_slayer_cheats.py
+      - name: Fetch verified thin inputs and existing iOS shaders privately
+        env:
+          GH_TOKEN: ${{ secrets.PORTGAME_PRIVATE_BUILD_TOKEN }}
+        run: |
+          test "$(gh repo view "$BUILD_STORAGE" --json visibility --jq '.visibility')" = PRIVATE
+          mkdir -p "$RUNNER_TEMP/ds2-thin" "$RUNNER_TEMP/ds2-shader-source"
+          gh release download ds2-thin-46532373159-1 -R "$BUILD_STORAGE" -p 'DemonSlayer2-1.81-build-inputs.zip*' -p control.nacp -D "$RUNNER_TEMP/ds2-thin"
+          gh release download ds2-46572318479-1 -R "$BUILD_STORAGE" -p 'DemonSlayer2-1.81-unsigned.ipa*' -D "$RUNNER_TEMP/ds2-shader-source"
+          python .github/scripts/demon_cheat_build.py join-shaders "$RUNNER_TEMP/ds2-shader-source"
+      - name: Build separate cheat IPA with all switches initially off
+        run: |
+          set -o pipefail
+          mkdir -p "$RUNNER_TEMP/ds2-cheat-output"
+          python -u .github/scripts/demon_cheat_build.py build nxnative \
+            "$RUNNER_TEMP/ds2-thin/DemonSlayer2-1.81-build-inputs.zip" "$RUNNER_TEMP/ds2-thin/control.nacp" \
+            "$RUNNER_TEMP/ds2-cheat-work" "$RUNNER_TEMP/ds2-cheat-output/DemonSlayer2-1.81-cheats-unsigned.ipa" \
+            "$RUNNER_TEMP/ds2-shader-source/DemonSlayer2-1.81-unsigned.ipa" 2>&1 | tee "$RUNNER_TEMP/ds2-cheat-build.log"
+      - name: Publish verified cheat IPA privately
+        env:
+          GH_TOKEN: ${{ secrets.PORTGAME_PRIVATE_BUILD_TOKEN }}
+        run: |
+          python .github/scripts/publish_private_build.py "$BUILD_STORAGE" "ds2-cheats-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
+            "$RUNNER_TEMP/ds2-cheat-output" DemonSlayer2-1.81-cheats-unsigned.ipa verification.json
+      - name: Preserve diagnostic logs privately
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.PORTGAME_PRIVATE_BUILD_TOKEN }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/ds2-cheat-diagnostics"
+          python - <<'PY'
+          import os,tarfile
+          from pathlib import Path
+          t=Path(os.environ['RUNNER_TEMP'])
+          with tarfile.open(t/'ds2-cheat-diagnostics/logs.tar.gz','w:gz') as z:
+            for p in [t/'ds2-cheat-build.log',t/'ds2-cheat-work/logs',t/'ds2-cheat-work/patched/main.obs.tsv']:
+              if p.exists():z.add(p,arcname=p.name)
+          PY
+          python .github/scripts/publish_private_build.py "$BUILD_STORAGE" "ds2-cheats-diagnostics-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
+            "$RUNNER_TEMP/ds2-cheat-diagnostics" logs.tar.gz
