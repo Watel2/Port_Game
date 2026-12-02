@@ -81,6 +81,8 @@ int main(void) {
     cap=50; memcpy(meta+0xb8,&cap,4); r[22]=(uintptr_t)container;
     sz_progress(r,SZ_FLAG(SZ_MASTERY),22,1); assert(r[9]==4);
     cap=4; memcpy(meta+0xb8,&cap,4); r[9]=3;
+    sz_progress(r,SZ_FLAG(SZ_MASTERY),22,1); assert(r[9]==3); /* unrelated four-step task */
+    meta[0xb4]=0x45; /* ESSMissionType::CharaProficiencyRank */
     sz_progress(r,SZ_FLAG(SZ_MASTERY),22,1); assert(r[9]==4);
     current=100; memcpy(task+4,&current,4); r[9]=100;
     sz_progress(r,SZ_FLAG(SZ_MASTERY),22,1); assert(r[9]==100); /* do not reduce */

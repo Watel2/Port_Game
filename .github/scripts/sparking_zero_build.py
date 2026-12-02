@@ -167,7 +167,7 @@ def build(repo, work, output, shader_release=''):
             gates_verified=len(GATES),observation_hooks=GATES,fps_target=30,device_tested=False,
             limitations=['Battle actor selection follows the supplied original cheat; player-only behavior is unverified.',
                           'Orders uses the live task cap; the unsafe original record+0xa store is omitted.',
-                          'Mastery is experimental and restricted to records whose configured cap is four.',
+                          'Mastery modifies only CharaProficiencyRank mission progress with cap four; actual character rank unlock is unverified.',
                           'Character unlock is a queued one-time save-state change; device gameplay remains untested.'])
         return report
     common.verify_ipa = verify

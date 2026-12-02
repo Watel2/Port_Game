@@ -50,7 +50,7 @@ void SparkingZeroShowCheatMenu(void) {
     UIAlertController *alert=[UIAlertController alertControllerWithTitle:@"สูตร Sparking! ZERO"
        message:message preferredStyle:UIAlertControllerStyleAlert];
     NSArray<NSString *> *names=@[@"HP 80,000", @"Ki 50,000", @"Transformation 50,000", @"Skill Count 4",
-       @"Zen-Oh Orders: เติมถึงเพดาน", @"Zeni 99,999,999 หลังซื้อ", @"Mastery: งานที่มี 4 ขั้น (ทดลอง)"];
+       @"Zen-Oh Orders: เติมถึงเพดาน", @"Zeni 99,999,999 หลังซื้อ", @"Mastery Orders: งาน 4 ขั้น (ทดลอง)"];
     unsigned flags=atomic_load(&szFlags);
     for (int i=0;i<SZ_COUNT;i++) {
         unsigned bit=SZ_FLAG(i);

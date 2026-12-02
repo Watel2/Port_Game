@@ -37,7 +37,9 @@ static inline void sz_progress(uint64_t *r, unsigned flags, int containerRegiste
     if (cap <= 0) return;
     /* The supplied mastery cheat writes four at a shared task dispatcher.
        Restrict it to four-step records; never change unrelated tasks. */
-    if (mastery && cap != 4) return;
+    uint8_t missionType=0;
+    memcpy(&missionType,(void *)(uintptr_t)(metadata+0xb4),1);
+    if (mastery && (cap != 4 || missionType != 0x45)) return;
     int32_t current = 0;
     memcpy(&current, (void *)(uintptr_t)(r[8] + 4), 4);
     if (current <= cap && (int32_t)r[9] <= cap) r[9] = (uint32_t)cap;
