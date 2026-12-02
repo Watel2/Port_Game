@@ -65,6 +65,7 @@ void SparkingZeroShowCheatMenu(void) {
     UIAlertAction *unlock=[UIAlertAction actionWithTitle:unlockTitle style:UIAlertActionStyleDefault
       handler:^(__unused UIAlertAction *a) {
         if (atomic_exchange(&szUnlockPending,0)) return;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,400*NSEC_PER_MSEC),dispatch_get_main_queue(), ^{
         UIViewController *top=szPresenter(); if (!top) return;
         UIAlertController *confirm=[UIAlertController alertControllerWithTitle:@"ปลดล็อกตัวละครในตารางเกม"
           message:@"สำรองเซฟก่อน สูตรนี้เปลี่ยนสถานะที่อาจถูกบันทึกลงเซฟ ยกเลิกภายหลังไม่คืนค่าเดิม\nหลังยืนยัน ให้เปิด Gallery / My Data เพื่อให้เกมคำนวณจำนวนตัวละครใหม่ แล้วกลับไปเลือกตัวละคร\nไม่เพิ่มไฟล์ตัวละคร DLC ที่ไม่มีในชุด Data และยังต้องทดสอบผลบนอุปกรณ์จริง"
@@ -73,6 +74,7 @@ void SparkingZeroShowCheatMenu(void) {
         [confirm addAction:[UIAlertAction actionWithTitle:@"เริ่มปลดล็อก" style:UIAlertActionStyleDestructive
           handler:^(__unused UIAlertAction *b) {atomic_store(&szUnlockResult,-1);atomic_store(&szUnlockPending,1);}]];
         [top presentViewController:confirm animated:YES completion:nil];
+        });
       }];
     unlock.enabled=ready; [alert addAction:unlock];
     int lastUnlock=atomic_load(&szUnlockResult);
