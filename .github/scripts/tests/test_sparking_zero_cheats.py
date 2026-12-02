@@ -2,11 +2,51 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+import hashlib
+import json
+import plistlib
+import sys
+from types import SimpleNamespace
+from unittest.mock import patch
+from zipfile import ZipFile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 
 class SparkingCallbacks(unittest.TestCase):
+    def test_shader_reuse_checks_identity_and_preserves_library_paths(self):
+        sys.path.insert(0,str(ROOT/'.github/scripts'))
+        import sparking_zero_build as build
+        with tempfile.TemporaryDirectory() as temp:
+            base=Path(temp); fixture=base/'fixture.ipa'
+            prefix='Payload/DmIOS.app/'
+            with ZipFile(fixture,'w') as z:
+                z.writestr(prefix+'Info.plist',plistlib.dumps(dict(CFBundleIdentifier='org.nxnative.'+build.TITLE.lower(),CFBundleShortVersionString=build.VERSION)))
+                z.writestr(prefix+'dm/main.obs.tsv','# BUILD_ID\t'+build.BUILD+'\n')
+                z.writestr(prefix+'romfs.id','identity\n')
+                for name in ('c1_full.tsv','cb_extent.tsv'):z.writestr(prefix+'dm/'+name,'table\n')
+                for i in range(1001):z.writestr(prefix+f'msl/b-chain/{i}_b.metallib',str(i))
+            sha=hashlib.sha256(fixture.read_bytes()).hexdigest()
+            filename=f'DragonBallSparkingZero-{build.VERSION}-cheats-unsigned.ipa'
+            def download(args,**kwargs):
+                dest=Path(args[args.index('-D')+1])
+                shutil.copyfile(fixture,dest/filename)
+                (dest/'SHA256SUMS.txt').write_text(sha+'  '+filename+'\n')
+                (dest/'verification.json').write_text(json.dumps(dict(sha256=sha,build_id=build.BUILD,build_mode='cheats',version=build.VERSION)))
+            up=SimpleNamespace(romfs_image=SimpleNamespace(identity=lambda *a:'identity'))
+            work=base/'work';work.mkdir();profile=base/'profile';profile.mkdir()
+            with patch.dict(sys.modules,{'build_ipa_from_nsp':up}), patch.object(build.subprocess,'check_output',return_value=b'{"private":true}'),patch.object(build.subprocess,'run',side_effect=download):
+                build.reuse_shaders(base,work,'studio-1-1','owner/private',dict(package=327680))
+                destination=up.build_shaders(None,None,None,None,None,None,SimpleNamespace(dir=profile))
+                self.assertEqual((destination/'b-chain/1000_b.metallib').read_text(),'1000')
+                self.assertEqual((profile/'c1_full.tsv').read_text(),'table\n')
+                self.assertFalse((work/'shader-reuse-download'/filename).exists())
+                wrong=base/'wrong-work';wrong.mkdir()
+                up.romfs_image.identity=lambda *a:'different-data-identity'
+                build.reuse_shaders(base,wrong,'studio-1-1','owner/private',dict(package=327680))
+                with self.assertRaises(AssertionError):
+                    up.build_shaders(None,None,None,None,None,None,SimpleNamespace(dir=profile))
+
     def test_actual_callback_code(self):
         code = r'''
 #include "SparkingZeroCheatCore.h"
