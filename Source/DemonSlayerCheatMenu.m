@@ -5,18 +5,13 @@
 #include "DemonSlayerCheatCore.h"
 #include <stdatomic.h>
 
-static _Atomic unsigned dsFlags,dsMultiplier=1,dsR3,dsRefill;
+static _Atomic unsigned dsFlags,dsMultiplier=1,dsRefill;
 static _Atomic uint32_t dsPlayer=UINT32_MAX;
-static void (*previousInput)(uint64_t,uint64_t *,int32_t *,int32_t *,int32_t *,int32_t *);
-static void observeInput(uint64_t now,uint64_t *buttons,int32_t *lx,int32_t *ly,int32_t *rx,int32_t *ry) {
-    if(previousInput)previousInput(now,buttons,lx,ly,rx,ry);
-    atomic_store(&dsR3,!!(*buttons&(1ull<<5)));
-}
 static void identifyPlayer(uint64_t *r,int p) {if(r[24])atomic_store(&dsPlayer,ds_u32(r[24]+0x20));}
 static void health(uint64_t *r,int p) {ds_health(r,atomic_load(&dsFlags),atomic_load(&dsPlayer));}
 static void damage(uint64_t *r,int p) {ds_damage(r,atomic_load(&dsFlags),atomic_load(&dsPlayer));}
 static void skill(uint64_t *r,int p) {ds_skill(r,atomic_load(&dsFlags),atomic_load(&dsPlayer));}
-static int ultimateRequest(void) {return atomic_load(&dsR3)||atomic_load(&dsRefill);}
+static int ultimateRequest(void) {return !!(dm_cheats_keys()&DM_BTN_RS)||atomic_load(&dsRefill);}
 static void ultimate(uint64_t *r,int p) {if(ds_ultimate(r,atomic_load(&dsFlags),ultimateRequest(),1))atomic_store(&dsRefill,0);}
 static void support(uint64_t *r,int p) {
     unsigned flags=atomic_load(&dsFlags);ds_support(r,flags);
@@ -30,7 +25,6 @@ __attribute__((constructor)) static void attachDemonCheats(void) {
     gate_obs_set(27,identifyPlayer);gate_obs_set(28,health);gate_obs_set(29,damage);gate_obs_set(30,skill);
     gate_obs_set(31,ultimate);gate_obs_set(32,ultimate);gate_obs_set(33,support);gate_obs_set(34,pointsMenu);
     gate_obs_set(35,scale);gate_obs_set(36,gain);gate_obs_set(37,timer);
-    previousInput=dm_pad_hook;dm_pad_hook=observeInput;
 }
 static UIViewController *dsPresenter(void) {
     for(UIScene *scene in UIApplication.sharedApplication.connectedScenes) {

@@ -69,7 +69,7 @@ jobs:
           from pathlib import Path
           t=Path(os.environ['RUNNER_TEMP'])
           with tarfile.open(t/'ds2-cheat-diagnostics/logs.tar.gz','w:gz') as z:
-            for p in [t/'ds2-cheat-build.log',t/'ds2-cheat-work/logs',t/'ds2-cheat-work/patched/main.obs.tsv']:
+            for p in [t/'ds2-cheat-build.log',t/'ds2-cheat-work/logs',t/'ds2-cheat-work/patched/main.obs.tsv',t/'ds2-cheat-work/pack/build/ios/pkg/build.log']:
               if p.exists():z.add(p,arcname=p.name)
           PY
           python .github/scripts/publish_private_build.py "$BUILD_STORAGE" "ds2-cheats-diagnostics-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
