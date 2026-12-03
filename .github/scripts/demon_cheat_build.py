@@ -27,7 +27,11 @@ GATES=(
  (0x62cc604,35,'b940010b','Scale received points before BOTH limit subtraction and addition'),
  (0x62cc618,36,'b9000109','Set post-reward Kimetsu balance only'),
  (0x5b6dc98,37,'1e203821','Battle timer, preserve delta for the elapsed clock'),
- (0x686c238,38,'12003c18','Character-select unlock-item quantity: original eligibility map and DLC checks retained'),
+ (0x5d18810,38,'f940000a','Shared native quantity reader: substitute a read-only view for collected character unlock keys only'),
+ (0x61eab04,39,'b9400808','Capture exact-typed character unlock rows during game initialization'),
+ (0x6850ebc,40,'b9400808','Capture exact-typed character unlock rows in the generic selector'),
+ (0x68d02c4,41,'b9400808','Capture exact-typed character unlock rows in selection detail refresh'),
+ (0x696d114,42,'b9400808','Capture exact-typed character unlock rows in the current selection builder'),
 )
 
 def change(path,old,new):
@@ -44,12 +48,12 @@ def install(repo,profile,main):
  assert 'mov x1, sp' in entry and 'sub x30, x30, #800' in entry
  source=Path(__file__).resolve().parents[2]/'Source';ios=repo/'dm/ios/Sources'
  for name in ('DemonSlayerCheatCore.h','DemonSlayerCheatMenu.h','DemonSlayerCheatMenu.m'):shutil.copyfile(source/name,ios/name)
- change(repo/'dm/host/dm.h','OBS_MAX = 27','OBS_MAX = 39')
+ change(repo/'dm/host/dm.h','OBS_MAX = 27','OBS_MAX = 43')
  change(ios/'DmIOS-Bridging-Header.h','#include "save_sync.h"','#include "save_sync.h"\n#import "DemonSlayerCheatMenu.h"')
  change(ios/'GameMenu.swift','    return items\n','    items.append(UIAction(title: "Demon Slayer 2 Cheats") { _ in DemonSlayerShowCheatMenu() })\n    return items\n')
  patch=profile/'patches.py';assert not patch.exists()
  patch.write_text(f'OBS = {{{BUILD!r}: {GATES!r}}}\n',encoding='utf-8')
- print('Verified exact 1.81 Build ID, twelve original opcodes and the saved-FP-register ABI',flush=True)
+ print('Verified exact 1.81 Build ID, sixteen original opcodes and the saved-FP-register ABI',flush=True)
 
 def join_shader_parts(folder):
  folder=Path(folder);target=folder/'DemonSlayer2-1.81-unsigned.ipa'

@@ -7,6 +7,8 @@
 
 static _Atomic unsigned dsFlags,dsMultiplier=1,dsRefill;
 static _Atomic uint32_t dsPlayer=UINT32_MAX;
+static DSCharacterUnlockState dsUnlock;
+static _Thread_local DSCharacterInventory dsInventoryView;
 static void identifyPlayer(uint64_t *r,int p) {if(r[24])atomic_store(&dsPlayer,ds_u32(r[24]+0x20));}
 static void health(uint64_t *r,int p) {ds_health(r,atomic_load(&dsFlags),atomic_load(&dsPlayer));}
 static void damage(uint64_t *r,int p) {ds_damage(r,atomic_load(&dsFlags),atomic_load(&dsPlayer));}
@@ -21,12 +23,14 @@ static void pointsMenu(uint64_t *r,int p) {ds_points_menu(r[0],atomic_load(&dsFl
 static void scale(uint64_t *r,int p) {ds_points_scale(r,atomic_load(&dsMultiplier));}
 static void gain(uint64_t *r,int p) {ds_points_gain(r,atomic_load(&dsFlags));}
 static void timer(uint64_t *r,int p) {ds_timer(r,atomic_load(&dsFlags));}
-static void unlockCharacter(uint64_t *r,int p) {ds_unlock_character(r,atomic_load(&dsFlags));}
+static void unlockCharacter(uint64_t *r,int p) {ds_character_quantity(r,atomic_load(&dsFlags),&dsUnlock,&dsInventoryView);}
+static void rememberCharacters(uint64_t *r,int p) {ds_character_rows(&dsUnlock,r[0]);}
 __attribute__((constructor)) static void attachDemonCheats(void) {
     gate_obs_set(27,identifyPlayer);gate_obs_set(28,health);gate_obs_set(29,damage);gate_obs_set(30,skill);
     gate_obs_set(31,ultimate);gate_obs_set(32,ultimate);gate_obs_set(33,support);gate_obs_set(34,pointsMenu);
     gate_obs_set(35,scale);gate_obs_set(36,gain);gate_obs_set(37,timer);
     gate_obs_set(38,unlockCharacter);
+    for(int i=39;i<=42;i++)gate_obs_set(i,rememberCharacters);
 }
 static UIViewController *dsPresenter(void) {
     for(UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
@@ -41,8 +45,9 @@ static UIViewController *dsPresenter(void) {
 static void reopen(void) {dispatch_after(dispatch_time(DISPATCH_TIME_NOW,350*NSEC_PER_MSEC),dispatch_get_main_queue(),^{DemonSlayerShowCheatMenu();});}
 void DemonSlayerShowCheatMenu(void) {
     UIViewController *controller=dsPresenter();if(!controller)return;
-    BOOL ready=YES;for(int i=27;i<=38;i++)ready&=gate_obs_present(i);
+    BOOL ready=YES;for(int i=27;i<=42;i++)ready&=gate_obs_present(i);
     NSString *message=ready?@"1.81 • สูตรเริ่มต้นปิดทุกครั้ง\nสำรองเซฟและใช้กับการเล่นออฟไลน์\nผ่านบทสอนก่อนใช้สูตรต่อสู้/ท่าไม้ตาย เพื่อให้สคริปต์เนื้อเรื่องทำงานตามปกติ\nเกจท่าไม้ตาย: เปิดสูตรแล้วกด R3 หรือปุ่มเติมเกจด้านล่าง":@"กด Play เข้าเกมก่อน เพื่อโหลดจุดเชื่อมสูตร";
+    message=[message stringByAppendingFormat:@"\nUnlock Fix 1 • รหัสตัวละคร %u • ตรวจ %u • ใช้สูตร %u",atomic_load(&dsUnlock.keyCount),atomic_load(&dsUnlock.queries),atomic_load(&dsUnlock.hits)];
     UIAlertController *alert=[UIAlertController alertControllerWithTitle:@"สูตร Demon Slayer 2" message:message preferredStyle:UIAlertControllerStyleAlert];
     NSArray<NSString *> *names=@[@"HP ผู้เล่นเต็ม",@"เกจสกิลไม่ลด",@"ท่าไม้ตายเต็มเมื่อกด R3",@"เกจคู่หูเต็ม",@"โจมตีศัตรูตายทันที",@"แต้มเมนู 777,777",@"แต้มหลังได้รับ 888,888",@"เวลาไม่หมด",@"ปลดล็อกตัวละครทั้งหมด (เข้าหน้าเลือกใหม่)"];
     unsigned flags=atomic_load(&dsFlags);

@@ -15,11 +15,25 @@ static void put32(uint8_t *p,int at,uint32_t v){memcpy(p+at,&v,4);}
 static void putf(uint8_t *p,int at,float v){memcpy(p+at,&v,4);}
 int main(void){
  uint64_t r[100]={0};uint8_t actor[0x400]={0};r[24]=(uintptr_t)actor;r[19]=(uintptr_t)actor;
- r[0]=0;r[1]=123;ds_unlock_character(r,0);assert(r[0]==0&&r[1]==123);
- ds_unlock_character(r,DS_FLAG(DS_HP));assert(r[0]==0);
- ds_unlock_character(r,DS_FLAG(DS_UNLOCK_CHARACTERS));assert((r[0]&0xffff)==1&&r[1]==123);
- r[0]=42;ds_unlock_character(r,DS_FLAG(DS_UNLOCK_CHARACTERS));assert(r[0]==42);
- r[0]=0x10000;ds_unlock_character(r,DS_FLAG(DS_UNLOCK_CHARACTERS));assert((r[0]&0xffff)==1);
+ DSCharacterUnlockState unlock={0};DSCharacterInventory shadow={0};uint64_t characterKey=0x12345678;
+ uint8_t typedMap[0x50]={0},typedElements[3*24]={0},charRow[0x18]={0},deletedRow[0x18]={0};
+ uint64_t tableData=(uintptr_t)typedElements,rowPointer=(uintptr_t)charRow,deletedPointer=(uintptr_t)deletedRow;
+ memcpy(typedMap,&tableData,8);put32(typedMap,8,3);put32(typedMap,12,3);put32(typedMap,0x10,5);
+ put32(typedMap,0x28,3);put32(typedMap,0x2c,128);put32(typedMap,0x34,1);
+ charRow[8]=1;memcpy(charRow+12,&characterKey,8);deletedRow[8]=2;uint64_t deletedKey=987;memcpy(deletedRow+12,&deletedKey,8);
+ memcpy(typedElements+8,&rowPointer,8);memcpy(typedElements+24+8,&deletedPointer,8);memcpy(typedElements+48+8,&rowPointer,8);
+ ds_character_rows(&unlock,(uintptr_t)typedMap);assert(atomic_load(&unlock.keyCount)==1);
+ ds_character_rows(&unlock,(uintptr_t)typedMap);assert(atomic_load(&unlock.keyCount)==1);
+ r[0]=123;r[1]=(uintptr_t)&characterKey;r[2]=456;
+ assert(!ds_character_quantity(r,0,&unlock,&shadow)&&r[0]==123&&r[2]==456);
+ assert(ds_character_quantity(r,DS_FLAG(DS_UNLOCK_CHARACTERS),&unlock,&shadow));
+ assert(r[0]==(uintptr_t)&shadow.handle&&r[1]==(uintptr_t)&characterKey&&r[2]==456);
+ assert(shadow.handle==(uintptr_t)shadow.map&&ds_u32((uintptr_t)shadow.map+8)==1);
+ uint64_t syntheticKey;memcpy(&syntheticKey,shadow.row,8);assert(syntheticKey==characterKey);
+ uint16_t syntheticQuantity;memcpy(&syntheticQuantity,shadow.row+0x10,2);assert(syntheticQuantity==1);
+ assert(ds_u32((uintptr_t)shadow.map+0x38)==0&&ds_u32((uintptr_t)shadow.map+0x48)==1);
+ r[0]=123;r[1]=(uintptr_t)&deletedKey;assert(!ds_character_quantity(r,DS_FLAG(DS_UNLOCK_CHARACTERS),&unlock,&shadow)&&r[0]==123);
+ put32(typedMap,0x28,4);ds_character_rows(&unlock,(uintptr_t)typedMap);assert(atomic_load(&unlock.keyCount)==1);
  put32(actor,0x20,7);putf(actor,0x58,20);putf(actor,0x5c,100);
  ds_health(r,0,7);assert(ds_float((uintptr_t)actor+0x58)==20);
  ds_health(r,DS_FLAG(DS_HP),UINT32_MAX);assert(ds_float((uintptr_t)actor+0x58)==20);
