@@ -8,7 +8,7 @@ enum { DS_HP, DS_SKILL, DS_ULTIMATE, DS_SUPPORT, DS_KILL, DS_VIEW_POINTS, DS_GAI
 #define DS_FLAG(n) (1u<<(n))
 /* Character-select's own unlock-item quantity return only. The original
    AND W24,W0,#0xffff and native eligibility-map writes still execute.
-   DLC lookup/skip happens earlier and is left untouched; no inventory/save
+   Master-item lookup/skip happens earlier and is left untouched; no inventory/save
    quantities, row defaults, costumes or entitlement records are changed. */
 static inline void ds_unlock_character(uint64_t *r,unsigned flags) {
     if((flags&DS_FLAG(DS_UNLOCK_CHARACTERS))&&!(r[0]&0xffffu))r[0]=1;
