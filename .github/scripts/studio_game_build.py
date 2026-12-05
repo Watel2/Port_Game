@@ -16,6 +16,49 @@ from pathlib import Path
 from zipfile import ZipFile
 
 COMMIT = '1dae211a99e0089a096396001ecb1a65d6c11beb'
+BUILD_RESERVE = 8 << 30
+
+
+def required_storage(manifest):
+    # Only one downloaded part coexists with the extracted inputs. Keep an
+    # additional 8 GiB for rewriting, shaders, compilation and the thin IPA.
+    return sum(row['bytes'] for row in manifest['files']) + max(row['bytes'] for row in manifest['parts']) + BUILD_RESERVE
+
+
+class VerifiedParts:
+    """Fetch one part at a time, authenticate it, then release it at EOF."""
+    def __init__(self, rows, directory, download):
+        self.rows = iter(rows)
+        self.directory = Path(directory)
+        self.download = download
+        self.stream = None
+        self.path = None
+
+    def close(self):
+        if self.stream:
+            self.stream.close()
+            self.stream = None
+        if self.path:
+            self.path.unlink(missing_ok=True)
+            self.path = None
+
+    def read(self, size):
+        chunks, left = [], size
+        while left:
+            if self.stream is None:
+                row = next(self.rows, None)
+                if row is None: break
+                self.path = self.directory / row['name']
+                self.download(row['name'])
+                assert self.path.stat().st_size == row['bytes'] and digest(self.path) == row['sha256'], 'Input part checksum mismatch: ' + row['name']
+                self.stream = self.path.open('rb')
+            block = self.stream.read(left)
+            if not block:
+                self.close()
+                continue
+            chunks.append(block)
+            left -= len(block)
+        return b''.join(chunks)
 
 
 def digest(path):
@@ -59,35 +102,15 @@ def fetch(a):
     m = json.loads(manifest.read_text())
     validate_manifest(m)
     assert a.tag == f'studio-inputs-{m["title_id"].lower()}-v{m["package"]}-{a.sha[:16]}'
-    required = sum(r['bytes'] for r in m['parts']) * 2 + (16 << 30)
-    assert shutil.disk_usage(a.work).free >= required, f'Runner needs at least {required / 2**30:.1f} GiB free for inputs and build'
-    subprocess.run(['gh','release','download',a.tag,'-R',a.storage,'-p','input.part.*','-D',str(downloads)], check=True)
-    for row in m['parts']:
-        path = downloads / row['name']
-        assert path.stat().st_size == row['bytes'] and digest(path) == row['sha256'], 'Input part checksum mismatch'
+    required = required_storage(m)
+    free = shutil.disk_usage(a.work).free
+    print(f'Streaming verified input parts: free {free / 2**30:.1f} GiB; required {required / 2**30:.1f} GiB (one part + extracted inputs + 8 GiB build reserve)', flush=True)
+    assert free >= required, f'พื้นที่ Runner ไม่พอ: ว่าง {free / 2**30:.1f} GiB ต้องใช้ {required / 2**30:.1f} GiB แม้โหลดทีละส่วนแล้ว; ใช้ Runner ที่มีดิสก์ใหญ่ขึ้น'
     expected = {r['name']:r for r in m['files']}
-
-    class Parts:
-        def __init__(self):
-            self.paths = iter(downloads / r['name'] for r in m['parts'])
-            self.stream = None
-
-        def read(self, size):
-            chunks, left = [], size
-            while left:
-                if self.stream is None:
-                    path = next(self.paths, None)
-                    if path is None:
-                        break
-                    self.stream = path.open('rb')
-                block = self.stream.read(left)
-                if not block:
-                    self.stream.close(); self.stream = None
-                    continue
-                chunks.append(block); left -= len(block)
-            return b''.join(chunks)
-
-    reader, seen = Parts(), set()
+    def download(name):
+        print('Download and verify ' + name, flush=True)
+        subprocess.run(['gh','release','download',a.tag,'-R',a.storage,'-p',name,'-D',str(downloads),'--clobber'], check=True)
+    reader, seen = VerifiedParts(m['parts'], downloads, download), set()
     try:
         with tarfile.open(fileobj=reader, mode='r|') as archive:
             for item in archive:
@@ -101,11 +124,12 @@ def fetch(a):
                 assert digest(dest) == expected[item.name]['sha256'], 'Extracted file checksum mismatch'
                 seen.add(item.name)
         assert seen == set(expected), 'Missing extracted input files'
+        # tar stops at its end marker; authenticate any remaining archive padding
+        # and declared parts as well, before accepting the input set.
+        while reader.read(8 << 20):
+            pass
     finally:
-        if reader.stream:
-            reader.stream.close()
-    for row in m['parts']:
-        (downloads / row['name']).unlink()
+        reader.close()
     game = a.work / f'extract/v{m["package"]}'
     with (game/'ExeFS/main').open('rb') as stream:
         head = stream.read(96)
@@ -196,4 +220,9 @@ def main():
 
 
 if __name__=='__main__':
-    main()
+    try:
+        main()
+    except Exception as exc:
+        message = str(exc).replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+        print('::error title=Studio build failed::' + message, flush=True)
+        raise
