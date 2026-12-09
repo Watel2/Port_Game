@@ -72,6 +72,34 @@ def bundle_defaults(ipa,cheats):
  temporary.replace(ipa)
 
 
+def reuse_verified_shaders(repo,source_ipa,source_report,manifest):
+ sys.path[:0]=[str(repo/'scripts'),str(repo/'dm/tools'),str(repo/'dm/games')]
+ import build_ipa_from_nsp as up
+ from verify_shader_inventory import shader_keys,verify_shader_inventory
+ report=json.loads(source_report.read_text())
+ assert report['title_id']==TITLE and report['version']=='1.0.1' and report['sha256']==sha(source_ipa)
+ original=up.build_shaders
+ def reuse(py,repo,sh,xlate,env,logs,g,*args,**kwargs):
+  destination=sh/'ios';destination.mkdir(parents=True,exist_ok=True)
+  expected=shader_keys(g.table('shader_map.tsv').read_text())
+  with ZipFile(source_ipa) as z:
+   info=pipeline.plistlib.loads(z.read('Payload/DmIOS.app/Info.plist'))
+   assert info['CFBundleIdentifier']=='org.nxnative.'+TITLE.lower()
+   assert shader_keys(z.read('Payload/DmIOS.app/dm/shader_map.tsv').decode())==expected
+   coverage=verify_shader_inventory(z,expected)
+   for member in z.infolist():
+    if not member.filename.startswith('Payload/DmIOS.app/msl/') or member.is_dir():continue
+    relative=Path(member.filename.removeprefix('Payload/DmIOS.app/msl/'))
+    assert not relative.is_absolute() and '..' not in relative.parts
+    target=destination/relative;target.parent.mkdir(parents=True,exist_ok=True)
+    with z.open(member) as src,target.open('wb') as dst:shutil.copyfileobj(src,dst,8<<20)
+   for name in ('c1_full.tsv','cb_extent.tsv'):g.table(name).write_bytes(z.read('Payload/DmIOS.app/dm/'+name))
+  print('Reused complete same-build iOS shaders: '+json.dumps(coverage),flush=True)
+  return destination
+ up.build_shaders=reuse
+ return report
+
+
 def build(a):
  assert subprocess.check_output(['uname','-m'],text=True).strip()=='arm64','FFRS Oodle requires Apple Silicon'
  manifest=json.loads((a.work/'build-manifest.json').read_text())
@@ -85,6 +113,9 @@ def build(a):
  patch_report=patch_main(main,a.payload/'patch.ips')
  install_menu(a.repo,Path(__file__).resolve().parents[2]/'Source')
  # Ordinary manifest/IPA checks still use the authenticated original build identity.
+ shader_source=None
+ if os.environ.get('FFRS_NORMAL_IPA'):
+  shader_source=reuse_verified_shaders(a.repo,Path(os.environ['FFRS_NORMAL_IPA']),Path(os.environ['FFRS_NORMAL_REPORT']),manifest)
  pipeline.build(SimpleNamespace(repo=a.repo,work=a.work,output=a.output,json_progress=True))
  original=a.output/f'Studio-{TITLE}-1.0.1-unsigned.ipa'
  ipa=a.output/'FinalFantasyResonance-1.0.1-hybrid-cheats-unsigned.ipa'
@@ -97,7 +128,7 @@ def build(a):
   assert not z.read(app+'DefaultCheats/'+BID+'.enabled')
   assert b'FFRS Cheats' in z.read(app+'DmIOS')
  report.update(pipeline.verify_ipa(ipa,manifest,report['romfs_identity']))
- report.update(build_mode='hybrid-cheats',cheats_default='off',build_id=BUILD,hybrid=patch_report,device_tested=False)
+ report.update(build_mode='hybrid-cheats',cheats_default='off',build_id=BUILD,hybrid=patch_report,shader_source_sha256=shader_source['sha256'] if shader_source else None,device_tested=False)
  identity.write_text(json.dumps(report,indent=2))
  shutil.copytree(a.payload/'cheats',a.output/'Documents/cheats')
  (a.output/'Documents/env.txt').write_text('DM_CHEATS=cheats\n')

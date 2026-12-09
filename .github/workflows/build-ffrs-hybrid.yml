@@ -60,6 +60,34 @@ jobs:
           gh release download ffrs-hybrid-1.0.1-10a95554c063 -R "$BUILD_STORAGE" -p FFRS-Hybrid-Payload.zip -D "$RUNNER_TEMP/ffrs-hybrid"
           echo "10a95554c0632e0bb4356e224c20f8745ce25c9d8f11c3b3bc176f2753246254  $RUNNER_TEMP/ffrs-hybrid/FFRS-Hybrid-Payload.zip" | shasum -a 256 -c -
           unzip -q "$RUNNER_TEMP/ffrs-hybrid/FFRS-Hybrid-Payload.zip" -d "$RUNNER_TEMP/ffrs-hybrid"
+      - name: Reuse normal FFRS shader build when available
+        env:
+          GH_TOKEN: ${{ secrets.PORTGAME_PRIVATE_BUILD_TOKEN }}
+        run: |
+          TAG=studio-48355045817-1
+          if gh release view "$TAG" -R "$BUILD_STORAGE" --json isDraft --jq '.isDraft' | grep -qx false; then
+            mkdir -p "$RUNNER_TEMP/ffrs-normal"
+            gh release download "$TAG" -R "$BUILD_STORAGE" -p '*.ipa*' -p verification.json -D "$RUNNER_TEMP/ffrs-normal"
+            python - <<'PY'
+          import os,json,hashlib,shutil
+          from pathlib import Path
+          folder=Path(os.environ['RUNNER_TEMP'])/'ffrs-normal'
+          report=json.loads((folder/'verification.json').read_text());target=folder/report['file']
+          assert target.parent==folder and report['title_id']=='0100606026F12000' and report['version']=='1.0.1'
+          if not target.exists():
+            parts=sorted(folder.glob(target.name+'.part.*'));assert parts
+            with target.open('xb') as dst:
+              for i,part in enumerate(parts):
+                assert part.name==target.name+'.part.'+chr(97+i//26)+chr(97+i%26)
+                with part.open('rb') as src:shutil.copyfileobj(src,dst,8<<20)
+                part.unlink()
+          with target.open('rb') as f:assert hashlib.file_digest(f,'sha256').hexdigest()==report['sha256']
+          with open(os.environ['GITHUB_ENV'],'a') as f:
+            f.write('FFRS_NORMAL_IPA='+str(target)+'\nFFRS_NORMAL_REPORT='+str(folder/'verification.json')+'\n')
+          PY
+          else
+            echo "Normal shaders are not published yet; the Hybrid job will compile its own full set."
+          fi
       - name: Build Hybrid cheat IPA with native toggle menu
         run: |
           set -o pipefail
