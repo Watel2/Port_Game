@@ -78,6 +78,8 @@ def reuse_verified_shaders(repo,source_ipa,source_report,manifest):
  from verify_shader_inventory import shader_keys,verify_shader_inventory
  report=json.loads(source_report.read_text())
  assert report['title_id']==TITLE and report['version']=='1.0.1' and report['sha256']==sha(source_ipa)
+ assert report.get('build_mode')=='normal'
+ expected_identity=f'DMROMFSID1 title={TITLE} version=1.0.1 build=v65536 size={manifest["romfs"]["size"]} index={manifest["romfs"]["index"]}'
  original=up.build_shaders
  def reuse(py,repo,sh,xlate,env,logs,g,*args,**kwargs):
   destination=sh/'ios';destination.mkdir(parents=True,exist_ok=True)
@@ -85,6 +87,7 @@ def reuse_verified_shaders(repo,source_ipa,source_report,manifest):
   with ZipFile(source_ipa) as z:
    info=pipeline.plistlib.loads(z.read('Payload/DmIOS.app/Info.plist'))
    assert info['CFBundleIdentifier']=='org.nxnative.'+TITLE.lower()
+   assert z.read('Payload/DmIOS.app/romfs.id').decode('ascii').strip()==expected_identity
    assert shader_keys(z.read('Payload/DmIOS.app/dm/shader_map.tsv').decode())==expected
    coverage=verify_shader_inventory(z,expected)
    for member in z.infolist():
@@ -94,6 +97,8 @@ def reuse_verified_shaders(repo,source_ipa,source_report,manifest):
     target=destination/relative;target.parent.mkdir(parents=True,exist_ok=True)
     with z.open(member) as src,target.open('wb') as dst:shutil.copyfileobj(src,dst,8<<20)
    for name in ('c1_full.tsv','cb_extent.tsv'):g.table(name).write_bytes(z.read('Payload/DmIOS.app/dm/'+name))
+  if os.environ.get('GITHUB_ACTIONS')=='true' and source_ipa.parent==(Path(os.environ['RUNNER_TEMP'])/'ffrs-normal'):
+   source_ipa.unlink()  # disposable runner copy only; original private release stays intact
   print('Reused complete same-build iOS shaders: '+json.dumps(coverage),flush=True)
   return destination
  up.build_shaders=reuse
