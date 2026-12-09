@@ -39,6 +39,11 @@ jobs:
         run: |
           python -m unittest discover -s .github/scripts/tests -p test_studio_streaming.py
           python .github/scripts/tests/test_ffrs_hybrid.py
+      - name: Typecheck native cheat menu before processing game files
+        run: |
+          SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
+          xcrun --sdk iphoneos swiftc -typecheck -sdk "$SDK" -target arm64-apple-ios26.0 -import-objc-header Source/FFRSCheats.h Source/FFRSCheats.swift
+          xcrun --sdk iphoneos clang -fsyntax-only -fobjc-arc -isysroot "$SDK" -target arm64-apple-ios26.0 Source/FFRSCheatDefaults.m
       - name: Fetch and verify private extracted inputs
         env:
           GH_TOKEN: ${{ secrets.PORTGAME_PRIVATE_BUILD_TOKEN }}
