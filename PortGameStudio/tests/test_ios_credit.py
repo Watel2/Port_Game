@@ -42,7 +42,13 @@ class IOSCreditTests(unittest.TestCase):
                 z.writestr(app + "Assets.car", b"car")
                 z.writestr(app + "romfs.id", f"DMROMFSID1 title={profile.id} version={profile.version} build=v{profile.package} size=100 index=0123456789abcdef")
 
-            ios_credit.inject_credit_into_ipa(ipa, "Port by WaTel2")
+            default_logo = ios_credit.default_logo_path()
+            self.assertIsNotNone(default_logo)
+            self.assertTrue(default_logo.is_file())
+            self.assertLess(default_logo.stat().st_size, 100 * 1024)
+            ios_credit.inject_credit_into_ipa(ipa, "Port by WaTel2", logo_path=default_logo)
+            with ZipFile(ipa, "r") as z:
+                self.assertIn(app + "credit_logo.png", z.namelist())
             report = core.validate_ipa(ipa, profile, core.Context())
             self.assertEqual(report["credit"], "Port by WaTel2")
             self.assertEqual(report["version"], profile.version)

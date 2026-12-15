@@ -19,6 +19,10 @@ for name in ("main.py", "requirements.txt", "setup.ps1", "build.ps1", "run.cmd",
 versions_manifest = source.parent / "versions.json"
 if versions_manifest.is_file():
     shutil.copyfile(versions_manifest, target / "versions.json")
+credit_logo = source / "assets/credit_logo.png"
+if credit_logo.is_file():
+    (target / "assets").mkdir(exist_ok=True)
+    shutil.copyfile(credit_logo, target / "assets/credit_logo.png")
 for folder in ("studio", "tools", "tests"):
     for item in (source / folder).rglob("*.py"):
         rel = item.relative_to(source)

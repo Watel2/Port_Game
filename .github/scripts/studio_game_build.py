@@ -183,7 +183,8 @@ def verify_ipa(path, m, image_identity):
     return dict(file=path.name,sha256=digest(path),bytes=path.stat().st_size,
                 title_id=m['title_id'],version=m['version'],device_tested=False,
                 build_mode='normal',romfs_identity=image_identity,
-                credit=str(info.get('DMBuildCredit', '')))
+                credit=str(info.get('DMBuildCredit', '')),
+                credit_logo=str(info.get('DMBuildCreditLogo', '')))
 
 
 def build(a):
@@ -211,20 +212,23 @@ def build(a):
     progress_args = ['--progress','json'] if getattr(a,'json_progress',False) else []
     try:
         try:
-            from ios_credit_badge import DEFAULT_CREDIT, inject_credit_into_ipa, normalize_credit, temporary_launcher_patch
+            from ios_credit_badge import DEFAULT_CREDIT, default_logo_path, inject_credit_into_ipa, normalize_credit, temporary_launcher_patch
         except ImportError:
             from contextlib import nullcontext
             DEFAULT_CREDIT = ''
+            default_logo_path = lambda: None
             normalize_credit = lambda t: ''
             temporary_launcher_patch = lambda *_a, **_kw: nullcontext([])
             inject_credit_into_ipa = lambda *_a, **_kw: ''
         credit = normalize_credit(os.environ.get('PORTGAME_CREDIT', DEFAULT_CREDIT))
+        logo_env = os.environ.get('PORTGAME_CREDIT_LOGO')
+        logo_path = logo_env if logo_env is not None else default_logo_path()
         with temporary_launcher_patch(a.repo, credit):
             up.main(up.parse_args([str(a.work),'--platform','ios','--title-id',m['title_id'],
                 '--package',f'v{m["package"]}','--romfs','separate','--shader-files','--keep-extracted',
                 '--work-dir',str(a.work),'-o',str(ipa)] + progress_args))
         if credit:
-            inject_credit_into_ipa(ipa, credit)
+            inject_credit_into_ipa(ipa, credit, logo_path=logo_path)
         report = verify_ipa(ipa,m,identity)
         (a.output/'verification.json').write_text(json.dumps(report,indent=2))
         print('IPA fully verified: ' + filename,flush=True)

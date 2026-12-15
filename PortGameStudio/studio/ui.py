@@ -731,8 +731,9 @@ class MainWindow(QMainWindow):
                 return self.error('กด 3. เตรียม RomFS / DLC ก่อน Build NX2Apple')
             from .nx2apple import build
             credit = self.build_credit()
+            credit_logo = self.build_credit_logo()
             self.navigate(2)
-            return self.start('Build NX2Apple', lambda ctx: build(self.store.root, prepared, p['name'], ctx, credit=credit),
+            return self.start('Build NX2Apple', lambda ctx: build(self.store.root, prepared, p['name'], ctx, credit=credit, credit_logo=credit_logo),
                               lambda result: self.status.setText('NX2Apple: IPA + Data/DLC อยู่ที่ ' + result['output']),
                               project=p, payload={'backend': 'nx2apple', 'prepared_data': prepared})
         if self.backend_combo.currentData() == 'wsm':
@@ -741,8 +742,9 @@ class MainWindow(QMainWindow):
                 return self.error("กด 3. เตรียม RomFS / DLC สำหรับ WSM ก่อน")
             from .wsm import build
             credit = self.build_credit()
+            credit_logo = self.build_credit_logo()
             self.navigate(2)
-            return self.start("Build WSM", lambda ctx: build(self.store.root, prepared, p['name'], ctx, credit=credit),
+            return self.start("Build WSM", lambda ctx: build(self.store.root, prepared, p['name'], ctx, credit=credit, credit_logo=credit_logo),
                               lambda result: self.status.setText("WSM: IPA + Data/DLC พร้อมที่ " + result["output"]),
                               project=p, payload={'backend': 'wsm', 'prepared_data': prepared})
         profile = self.project_profile(p)
@@ -843,9 +845,11 @@ class MainWindow(QMainWindow):
         self.storage_edit = QLineEdit(self.store.get("storage", "Watel2/Port_Game-build-private"))
         self.credit_edit = QLineEdit(self.build_credit())
         self.credit_edit.setPlaceholderText("เช่น Port by WaTel2 (เว้นว่างเพื่อปิด)")
+        self.credit_logo_edit = QLineEdit(self.build_credit_logo())
+        self.credit_logo_edit.setPlaceholderText("ไฟล์ PNG โลโก้ในป้ายเครดิต (เว้นว่างเพื่อไม่ใส่โลโก้)")
         for title, field, chooser in (("WORKSPACE", self.root_edit, self.choose_root), ("PROD.KEYS • LOCAL ONLY", self.keys_edit, self.choose_keys),
                                        ("BUILD REPOSITORY", self.repo_edit, None), ("PRIVATE BUILD STORAGE", self.storage_edit, None),
-                                       ("BUILD CREDIT • iOS BADGE", self.credit_edit, None)):
+                                       ("BUILD CREDIT • iOS BADGE", self.credit_edit, None), ("CREDIT LOGO • PNG", self.credit_logo_edit, self.choose_credit_logo)):
             cl.addWidget(label(title, "Tiny"))
             row = hrow(field)
             if chooser:
@@ -880,6 +884,16 @@ class MainWindow(QMainWindow):
     def build_credit(self):
         return self.store.get("build_credit", "Port by WaTel2")
 
+    def build_credit_logo(self):
+        from . import ios_credit
+        default_logo = ios_credit.default_logo_path()
+        return self.store.get("build_credit_logo", str(default_logo) if default_logo else "")
+
+    def choose_credit_logo(self):
+        path, _ = QFileDialog.getOpenFileName(self, "เลือกโลโก้เครดิต PNG", str(self.store.root), "PNG Image (*.png)")
+        if path:
+            self.credit_logo_edit.setText(path)
+
     def repo_values(self):
         return self.store.get("repo", "Watel2/Port_Game"), self.store.get("storage", "Watel2/Port_Game-build-private")
 
@@ -913,7 +927,7 @@ class MainWindow(QMainWindow):
                 raise ValueError("ไม่พบโฟลเดอร์ Workspace")
             for key, value in (("root", str(root)), ("keys", self.keys_edit.text().strip()),
                                ("repo", self.repo_edit.text().strip()), ("storage", self.storage_edit.text().strip()),
-                               ("build_credit", self.credit_edit.text().strip())):
+                               ("build_credit", self.credit_edit.text().strip()), ("build_credit_logo", self.credit_logo_edit.text().strip())):
                 self.store.set(key, value)
             self.rediscover()
             self.refresh_tools()

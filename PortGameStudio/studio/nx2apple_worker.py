@@ -133,7 +133,7 @@ def main():
             if code:
                 raise RuntimeError('NX2Apple build returned ' + str(code))
             if args.action == 'build' and credit_mod is not None and credit and request.get('ipa'):
-                credit_mod.inject_credit_into_ipa(request['ipa'], credit)
+                credit_mod.inject_credit_into_ipa(request['ipa'], credit, logo_path=request.get('credit_logo'))
             result = dict(ready=True, ipa=request.get('ipa'), survey_only=args.action == 'survey')
     except BaseException as error:
         if isinstance(error, SystemExit) and error.code in (None, 0):

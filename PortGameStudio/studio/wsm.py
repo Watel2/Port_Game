@@ -83,13 +83,14 @@ def unsupported_reason(report):
     return ''
 
 
-def build(root, report, name, ctx, credit=None):
+def build(root, report, name, ctx, credit=None, credit_logo=None):
     reason = unsupported_reason(report)
     if reason:
         raise RuntimeError(reason)
     from .wsm_check import analyze, describe
-    from .ios_credit import normalize_credit
+    from .ios_credit import default_logo_path, normalize_credit
     credit_text = normalize_credit(credit)
+    resolved_logo = Path(credit_logo) if credit_logo else (default_logo_path() if credit_logo is None else None)
     checked=analyze(root, report, ctx)
     if checked['status'] != 'no_known_blocker':
         raise RuntimeError(describe(checked))
@@ -133,6 +134,11 @@ def build(root, report, name, ctx, credit=None):
         if credit_helper.is_file():
             cr_arg, cr_cwd = scp_transfer(credit_helper)
             core.command(helper.SCP + [cr_arg, 'wsm@127.0.0.1:/Users/wsm/PortGameBuild/ios_credit_badge.py'], ctx, cwd=cr_cwd)
+        logo_export = ''
+        if resolved_logo and resolved_logo.is_file():
+            lg_arg, lg_cwd = scp_transfer(resolved_logo)
+            core.command(helper.SCP + [lg_arg, 'wsm@127.0.0.1:/Users/wsm/PortGameBuild/credit_logo.png'], ctx, cwd=lg_cwd)
+            logo_export = 'export PORTGAME_CREDIT_LOGO=/Users/wsm/PortGameBuild/credit_logo.png; '
         script = Path(__file__).with_name('wsm_guest_build.py')
         if not script.is_file():
             import sys
@@ -141,7 +147,7 @@ def build(root, report, name, ctx, credit=None):
         core.command(helper.SCP + [script_arg, 'wsm@127.0.0.1:/Users/wsm/PortGameBuild/studio-wsm-build.py'], ctx, cwd=script_cwd)
         # Existing prepared Xcode/Metal/source environment is checked in the guest driver.
         command = ('export PATH=/Users/wsm/PortGameBuild/venv/bin:/Users/wsm/PortGameBuild/tools/xcodegen/bin:/Users/wsm/PortGameBuild/tools/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin; '
-                   f'export PORTGAME_CREDIT={shlex.quote(credit_text)}; '
+                   f'export PORTGAME_CREDIT={shlex.quote(credit_text)}; ' + logo_export +
                    'export J=4 DMSH_PROCS=4; export SSL_CERT_FILE=$(python -m certifi); ' +
                    shlex.join(['python', '-u', '/Users/wsm/PortGameBuild/studio-wsm-build.py', remote, slug]))
         ctx.progress(-1, 'WSM: building IPA (experimental Xcode 26.6)')

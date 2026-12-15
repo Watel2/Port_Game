@@ -34,12 +34,15 @@ class IOSCreditBadgeTests(unittest.TestCase):
             patched = badge.patch_launcher_swift_source(sample)
             self.assertIn(badge.SWIFT_MARKER, patched)
             self.assertIn('info("DMBuildCredit")', patched)
-            self.assertIn("Capsule().fill(.quaternary)", patched)
+            self.assertIn("neonGrad", patched)
+            self.assertIn("credit_logo", patched)
+            self.assertIn("10.0/255.0", patched)
             self.assertLess(patched.index("DMBuildCredit"), patched.index("playButton"))
             self.assertEqual(badge.patch_launcher_swift_source(patched), patched)
 
     def test_patch_objc_launcher_and_idempotent(self):
         objc_sample = (
+            "@implementation NspbLauncherVC\n"
             "    ver.font = [UIFont preferredFontForTextStyle:UIFontTextStyleCallout];\n"
             "    [card addArrangedSubview:ver];\n"
             "    [card addArrangedSubview:play];\n"
@@ -47,8 +50,11 @@ class IOSCreditBadgeTests(unittest.TestCase):
         )
         patched = badge.patch_launcher_objc_source(objc_sample)
         self.assertIn(badge.OBJC_MARKER, patched)
+        self.assertIn("@implementation NspbCreditPill", patched)
+        self.assertIn("CAGradientLayer", patched)
+        self.assertIn("colorWithPatternImage:", patched)
+        self.assertIn("credit_logo", patched)
         self.assertIn('nspb_info(@"DMBuildCredit")', patched)
-        self.assertIn("UIColor.quaternarySystemFillColor", patched)
         self.assertIn("[card setCustomSpacing:20 afterView:creditAnchor];", patched)
         self.assertNotIn("[card setCustomSpacing:20 afterView:ver];", patched)
         self.assertEqual(badge.patch_launcher_objc_source(patched), patched)
@@ -81,18 +87,22 @@ class IOSCreditBadgeTests(unittest.TestCase):
     def test_inject_credit_into_ipa_preserves_version_and_crc(self):
         with tempfile.TemporaryDirectory() as tmp:
             ipa = Path(tmp) / "test.ipa"
+            logo = Path(tmp) / "logo.png"
+            logo.write_bytes(b"\x89PNG\r\n\x1a\n" + b"\x00" * 32)
             plist = {"CFBundleIdentifier": "org.nxnative.test", "CFBundleShortVersionString": "1.0.1"}
             with ZipFile(ipa, "w") as z:
                 z.writestr("Payload/DmIOS.app/Info.plist", plistlib.dumps(plist, fmt=plistlib.FMT_XML))
                 z.writestr("Payload/DmIOS.app/romfs.id", "DMROMFSID1")
 
-            written = badge.inject_credit_into_ipa(ipa, "Port by WaTel2")
+            written = badge.inject_credit_into_ipa(ipa, "Port by WaTel2", logo_path=logo)
             self.assertEqual(written, "Port by WaTel2")
             with ZipFile(ipa, "r") as z:
                 self.assertIsNone(z.testzip())
                 parsed = plistlib.loads(z.read("Payload/DmIOS.app/Info.plist"))
                 self.assertEqual(parsed["DMBuildCredit"], "Port by WaTel2")
+                self.assertEqual(parsed["DMBuildCreditLogo"], "credit_logo.png")
                 self.assertEqual(parsed["CFBundleShortVersionString"], "1.0.1")
+                self.assertEqual(z.read("Payload/DmIOS.app/credit_logo.png"), logo.read_bytes())
                 self.assertEqual(z.read("Payload/DmIOS.app/romfs.id"), b"DMROMFSID1")
 
 
