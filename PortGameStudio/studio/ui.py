@@ -798,7 +798,8 @@ class MainWindow(QMainWindow):
         hl.addLayout(hrow(label("●  WSM / GitHub Actions", "Section"), None, button("ตรวจการเชื่อมต่อ", self.connect_github)))
         hl.addWidget(label("สถานะด้านล่างอิงข้อมูลจริงจาก GitHub • ไม่แสดงเปอร์เซ็นต์คอมไพล์ที่ยังดึงข้อมูลไม่ได้", "Muted", True))
         hl.addLayout(hrow(button("ดึงผล WSM ล่าสุดของเกมที่เลือก / ลองส่งซ้ำ", self.finish_wsm),
-                           button("เปิดโฟลเดอร์ IPA + Data/DLC", self.open_build_output), None))
+                           button("เปิดโฟลเดอร์ IPA + Data/DLC", self.open_build_output),
+                           button("ส่งไป Sign & Install (USBAppInstaller)", self.send_build_to_usb_installer), None))
         hl.addWidget(label("WSM: เก็บไฟล์เมื่อ Build ล้มเหลวหรือส่งไม่ครบ • ดึงผลซ้ำได้เมื่อ Build เสร็จแล้ว", "Tiny", True))
         layout.addWidget(hint)
         self.build_table = table(["เวลา", "เกม / งาน", "สถานะ", "Run ID"])
@@ -830,7 +831,9 @@ class MainWindow(QMainWindow):
         self.report_text.setReadOnly(True)
         self.report_text.setMaximumHeight(235)
         layout.addWidget(self.report_text)
-        layout.addLayout(hrow(button("เปิดโฟลเดอร์ผลลัพธ์", self.open_report_output), button("เปิด Log", self.open_report_log),
+        layout.addLayout(hrow(button("เปิดโฟลเดอร์ผลลัพธ์", self.open_report_output),
+                             button("ส่งไป Sign & Install", self.send_report_to_usb_installer),
+                             button("เปิด Log", self.open_report_log),
                              None, button("ส่งออกรายงาน JSON", self.export_report)))
         return page
 
@@ -847,9 +850,12 @@ class MainWindow(QMainWindow):
         self.credit_edit.setPlaceholderText("เช่น Port by WaTel2 (เว้นว่างเพื่อปิด)")
         self.credit_logo_edit = QLineEdit(self.build_credit_logo())
         self.credit_logo_edit.setPlaceholderText("ไฟล์ PNG โลโก้ในป้ายเครดิต (เว้นว่างเพื่อไม่ใส่โลโก้)")
+        self.usb_installer_edit = QLineEdit(self.usb_installer_path())
+        self.usb_installer_edit.setPlaceholderText("พาธ USBAppInstaller.exe (เว้นว่างเพื่อค้นหาอัตโนมัติ)")
         for title, field, chooser in (("WORKSPACE", self.root_edit, self.choose_root), ("PROD.KEYS • LOCAL ONLY", self.keys_edit, self.choose_keys),
                                        ("BUILD REPOSITORY", self.repo_edit, None), ("PRIVATE BUILD STORAGE", self.storage_edit, None),
-                                       ("BUILD CREDIT • iOS BADGE", self.credit_edit, None), ("CREDIT LOGO • PNG", self.credit_logo_edit, self.choose_credit_logo)):
+                                       ("BUILD CREDIT • iOS BADGE", self.credit_edit, None), ("CREDIT LOGO • PNG", self.credit_logo_edit, self.choose_credit_logo),
+                                       ("USB APP INSTALLER • EXE/CMD", self.usb_installer_edit, self.choose_usb_installer)):
             cl.addWidget(label(title, "Tiny"))
             row = hrow(field)
             if chooser:
@@ -894,16 +900,58 @@ class MainWindow(QMainWindow):
         if path:
             self.credit_logo_edit.setText(path)
 
+    def usb_installer_path(self):
+        return self.store.get("usb_installer_path", "")
+
+    def choose_usb_installer(self):
+        start_dir = str(Path.home() / "Desktop/Install_IOS")
+        path, _ = QFileDialog.getOpenFileName(self, "เลือก USBAppInstaller", start_dir, "Installer (*.exe *.cmd)")
+        if path:
+            self.usb_installer_edit.setText(path)
+
+    def _launch_usb_installer_for_payload(self, payload):
+        from . import usb_installer_bridge
+        ipa = usb_installer_bridge.find_ipa_in_payload(payload or {})
+        if ipa is None:
+            out_dir = (payload or {}).get("output") or str(self.store.root / "Output_IPA")
+            start_dir = out_dir if Path(out_dir).is_dir() else str(self.store.root / "Output_IPA")
+            picked, _ = QFileDialog.getOpenFileName(self, "เลือกไฟล์ IPA เพื่อส่งไป USBAppInstaller", start_dir, "iOS App (*.ipa)")
+            ipa = Path(picked) if picked else None
+        sign_mode = ipa is None or ipa.name.lower().endswith("-unsigned.ipa")
+        try:
+            launched = usb_installer_bridge.launch_usb_installer(
+                ipa_path=ipa,
+                configured_path=self.usb_installer_path(),
+                sign_mode=sign_mode,
+            )
+            if launched["ipa"]:
+                self.status.setText(f"เปิด USBAppInstaller พร้อมโหลด {Path(launched['ipa']).name} แล้ว")
+            else:
+                self.status.setText("เปิด USBAppInstaller แล้ว")
+        except Exception as e:
+            self.error(str(e))
+
+    def send_build_to_usb_installer(self):
+        job = self.selected_build()
+        self._launch_usb_installer_for_payload(job["payload"] if job else {})
+
+    def send_report_to_usb_installer(self):
+        job = self.selected_report()
+        self._launch_usb_installer_for_payload(job["payload"] if job else {})
+
     def repo_values(self):
         return self.store.get("repo", "Watel2/Port_Game"), self.store.get("storage", "Watel2/Port_Game-build-private")
 
     def refresh_tools(self):
+        from . import usb_installer_bridge
         try:
             gh = core.gh_path()
         except RuntimeError:
             gh = "ยังไม่พบ GitHub CLI"
         ext = self.store.root / "Workspace/nxnative-win/nx_extract.exe"
+        usb = usb_installer_bridge.find_usb_installer(self.usb_installer_path())
         self.tool_status.setText(f"GitHub CLI: {gh}\nnx_extract: {'พร้อมใช้' if ext.is_file() else 'ไม่พบ — ต้องอยู่ใน Workspace/nxnative-win'}\n"
+                                 f"USBAppInstaller: {usb if usb else 'ยังไม่พบ'}\n"
                                  f"ประวัติและ Log: {self.store.home}")
 
     def choose_root(self):
@@ -927,7 +975,8 @@ class MainWindow(QMainWindow):
                 raise ValueError("ไม่พบโฟลเดอร์ Workspace")
             for key, value in (("root", str(root)), ("keys", self.keys_edit.text().strip()),
                                ("repo", self.repo_edit.text().strip()), ("storage", self.storage_edit.text().strip()),
-                               ("build_credit", self.credit_edit.text().strip()), ("build_credit_logo", self.credit_logo_edit.text().strip())):
+                               ("build_credit", self.credit_edit.text().strip()), ("build_credit_logo", self.credit_logo_edit.text().strip()),
+                               ("usb_installer_path", self.usb_installer_edit.text().strip())):
                 self.store.set(key, value)
             self.rediscover()
             self.refresh_tools()
