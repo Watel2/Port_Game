@@ -107,10 +107,24 @@ class WSMTests(unittest.TestCase):
     def test_scp_strips_extended_windows_prefix(self):
         import os
         if os.name != 'nt': self.skipTest('Windows path behavior')
-        result=wsm.scp_source(core.io_path('C:/Port_Game/Game/data.img'))
+        result=wsm.scp_source(core.io_path('C:/Port_Game/Game/data.img'), cwd='C:/Port_Game')
         self.assertNotIn(':',result)
         self.assertNotIn('\\\\?\\',result)
         self.assertEqual(result,'Game/data.img')
+        with patch('os.getcwd', return_value='C:\\Port_Game'):
+            default_result = wsm.scp_source(core.io_path('C:/Port_Game/Game/data.img'))
+        self.assertEqual(default_result, 'Game/data.img')
+
+    def test_scp_cross_drive_does_not_crash(self):
+        import os
+        if os.name != 'nt': self.skipTest('Windows path behavior')
+        result = wsm.scp_source(core.io_path('D:/Games/Test/data.img'), cwd='C:/Port_Game')
+        self.assertNotIn('\\\\?\\', result)
+        self.assertEqual(result, 'D:/Games/Test/data.img')
+        arg, workdir = wsm.scp_transfer(core.io_path('D:/Games/Test/data.img'), cwd='C:/Port_Game')
+        self.assertEqual(arg, 'data.img')
+        self.assertNotIn(':', arg)
+        self.assertEqual(Path(workdir), Path('D:/Games/Test'))
 
     def test_local_input_rejects_escape(self):
         report=dict(package=1,output='C:/unused')

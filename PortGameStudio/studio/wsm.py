@@ -40,12 +40,30 @@ def local_input(report, name):
 
 
 
-def scp_source(path):
+def scp_source(path, cwd=None):
     # OpenSSH treats the colon in Win32 extended paths as a remote host separator.
     # A relative path also keeps core.command's extraction-only long-path handling
-    # from reintroducing that prefix. Child scp inherits this same working directory.
+    # from reintroducing that prefix when on the same drive.
     import os
-    return os.path.relpath(core.display_path(path), os.getcwd()).replace('\\', '/')
+    clean = core.display_path(path)
+    base = core.display_path(cwd) if cwd is not None else os.getcwd()
+    try:
+        return os.path.relpath(clean, base).replace('\\', '/')
+    except ValueError:
+        # Different Windows drive/mount: fall back to clean non-extended path.
+        return clean.replace('\\', '/')
+
+
+def scp_transfer(path, cwd=None):
+    """Return (scp_arg, workdir) safe for OpenSSH even across Windows drives or long paths."""
+    import os
+    clean = core.display_path(path)
+    base = core.display_path(cwd) if cwd is not None else os.getcwd()
+    try:
+        return os.path.relpath(clean, base).replace('\\', '/'), None
+    except ValueError:
+        p = Path(clean)
+        return p.name, str(p.parent)
 
 
 
@@ -101,17 +119,20 @@ def build(root, report, name, ctx):
             if source.stat().st_size != row['bytes'] or core.sha_file(source, ctx) != row['sha256']:
                 raise ValueError('Local input changed: ' + str(source))
             ctx.progress(index / len(manifest['files']) * 20, 'WSM upload: ' + row['name'])
-            core.command(helper.SCP + [scp_source(source), 'wsm@127.0.0.1:' + shlex.quote(remote + '/' + row['name'])], ctx, timeout=7200)
+            src_arg, src_cwd = scp_transfer(source)
+            core.command(helper.SCP + [src_arg, 'wsm@127.0.0.1:' + shlex.quote(remote + '/' + row['name'])], ctx, cwd=src_cwd, timeout=7200)
         helper.guest(dict(action='verify_inputs', root=remote, manifest=manifest), 1800)
         pipeline = Path(root) / '.github/scripts/studio_game_build.py'
         if not pipeline.is_file():
             raise ValueError('Studio build pipeline missing: ' + str(pipeline))
-        core.command(helper.SCP + [scp_source(pipeline), 'wsm@127.0.0.1:/Users/wsm/PortGameBuild/studio_game_build.py'], ctx)
+        pipe_arg, pipe_cwd = scp_transfer(pipeline)
+        core.command(helper.SCP + [pipe_arg, 'wsm@127.0.0.1:/Users/wsm/PortGameBuild/studio_game_build.py'], ctx, cwd=pipe_cwd)
         script = Path(__file__).with_name('wsm_guest_build.py')
         if not script.is_file():
             import sys
             script = Path(sys.executable).parent / 'Source/studio/wsm_guest_build.py'
-        core.command(helper.SCP + [str(script), 'wsm@127.0.0.1:/Users/wsm/PortGameBuild/studio-wsm-build.py'], ctx)
+        script_arg, script_cwd = scp_transfer(script)
+        core.command(helper.SCP + [script_arg, 'wsm@127.0.0.1:/Users/wsm/PortGameBuild/studio-wsm-build.py'], ctx, cwd=script_cwd)
         # Existing prepared Xcode/Metal/source environment is checked in the guest driver.
         command = ('export PATH=/Users/wsm/PortGameBuild/venv/bin:/Users/wsm/PortGameBuild/tools/xcodegen/bin:/Users/wsm/PortGameBuild/tools/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin; '
                    'export J=4 DMSH_PROCS=4; export SSL_CERT_FILE=$(python -m certifi); ' +
