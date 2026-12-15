@@ -1,85 +1,100 @@
-# Port_Game — iOS Port & Thai Translation Mod (EN → TH)
+# Port_Game — พอร์ตเกมลง iOS ด้วย nxnative
 
-โปรเจกต์ Xcode สำหรับทดสอบการแจกตัวรัน iOS แบบ unsigned แยกจากข้อมูลและม็อดภาษาไทย รองรับ iPhone และ iPad ตั้งแต่ iOS/iPadOS 17 ตัวอย่างในแอปแสดงข้อความพร้อมแหล่งที่มาของข้อความและฟอนต์ เพื่อให้ตรวจการ override ได้บนเครื่องจริง
+คู่มือนี้ใช้สำหรับเตรียมเกม Build IPA ลง iPhone/iPad และแยกไฟล์เป็น **IPA**, **Data + DLC** และ **Mod TH** ชุดอ้างอิงที่ทดสอบบน iPhone คือ **Digimon Story Time Stranger 1.2.1** การรองรับเกมอื่นขึ้นกับโปรไฟล์เกม รุ่นอัปเดต และผลทดสอบบนเครื่องจริง
 
-โปรเจกต์นี้มีข้อความตัวอย่างที่เขียนขึ้นเอง การเล่นเกมจริงต้องเชื่อมเอนจินหรือซอร์สที่ได้รับอนุญาตให้พอร์ต และจัดทรัพยากรเป็นรูปแบบที่เอนจินนั้นอ่านได้ ไฟล์ `.nsp` ในเครื่องเป็นแพ็กเกจ Switch ระบบตัวอย่างอ่านตารางข้อความ UTF-8 แบบ JSON ตามรูปแบบด้านล่าง
+> **เริ่มทุกเกมด้วยบิลด์ปกติ** พอร์ตเกม ตรวจอัปเดตและ DLC และทำม็อดภาษาไทยตามที่ขอได้เลย งานสูตรเป็นตัวเลือก ให้รอผู้ใช้ยืนยันอย่างชัดเจนสำหรับ **เกมนั้นและสูตรที่ต้องการ** ก่อนเริ่มทำสูตรหรือเปิดตัวเลือก Build สูตร การยืนยันสำหรับ Digimon 1.2.1 ใช้กับงานสูตรของเกมรุ่นนั้นเท่านั้น
 
-## โครงสร้างไฟล์
+## 1. เตรียมไฟล์และระบุรุ่นเกม
 
-```text
-C:\Port_Game\
-├── .github/workflows/build-ios.yml
-├── Source/
-│   ├── PortGame.xcodeproj/
-│   └── PortGame/
-├── Local_Assets/
-│   ├── Data/
-│   └── Mods/
-├── Game/
-├── Workspace/
-├── Output_IPA/
-├── .gitignore
-└── README.md
-```
+1. เตรียมไฟล์เกมที่คุณมีสิทธิ์ใช้ ตัวอัปเดต และ DLC ที่ต้องการ เก็บต้นฉบับไว้ใน `Game/` และใช้ `Workspace/` สำหรับไฟล์ที่แตกจากแพ็กเกจ เก็บไฟล์กุญแจ ใบเซ็น และข้อมูลเซฟไว้ในเครื่อง
+2. จดชื่อเกม **Title ID**, เวอร์ชันที่แสดง, รหัสแพ็กเกจของอัปเดต และ commit ของ nxnative ถ้าทำม็อดหรือสูตรที่อิงตำแหน่งในตัวเกม ให้จด **Build ID** ของ executable ด้วย
+3. ตรวจโปรไฟล์ของเกมใน nxnative และทดสอบ toolchain ผ่าน **Actions → Check nxnative iOS build** ตามต้องการ งานนี้ใช้ข้อมูลจำลองเพื่อเช็กการคอมไพล์และลิงก์ สำหรับเกมอื่นให้ใช้โปรไฟล์ของเกมนั้นและทดสอบบน iPhone/iPad จริง
+4. เตรียม ExeFS ของอัปเดตที่เลือก ข้อมูล RomFS ที่รวมอัปเดตแล้ว ข้อมูลไอคอน และ Metal shaders ที่เกมกับ DLC ใช้ จดรายการ DLC แยกตามหมายเลข add-on แล้วแพ็กไฟล์ข้อมูลแต่ละรายการเป็น `aoc/<หมายเลข>.img` สำหรับชุดที่ส่ง DLC แยก
 
-เก็บข้อมูลเกม อัปเดต DLC ฟอนต์ ม็อด และไฟล์ build ไว้ในโฟลเดอร์ local ตามโครงสร้างนี้ `.gitignore` กัน `Local_Assets/`, `Game/`, `Workspace/` และ `Output_IPA/` ออกจาก Git
+`Local_Assets/`, `Game/`, `Workspace/` และ `Output_IPA/` เป็นโฟลเดอร์ local ที่ Git ข้าม ส่วนไฟล์ที่ Runner ต้องใช้ให้เก็บในช่องทางส่วนตัวของโปรเจกต์ตาม workflow ปัจจุบัน [คู่มือการเตรียมแพ็กเกจของ nxnative](https://github.com/seedds/nxnative/blob/2f959ede5f1e08f10fe214e2e61933a051bdd515/docs/development.md)
 
-## Build unsigned IPA
+## 2. Build IPA ปกติด้วย GitHub Actions
 
-1. Push `Source/`, `.github/`, `.gitignore` และ `README.md` ขึ้น repository ให้ไฟล์ workflow อยู่บน default branch
-2. เปิด **Actions → Build Unsigned iOS IPA → Run workflow**
-3. Workflow ใช้ `macos-15` สร้าง Release สำหรับเครื่อง iOS จริงด้วย `CODE_SIGNING_ALLOWED=NO` และแพ็กแอปใน `Payload/PortGame.app`
-4. ดาวน์โหลด `PortGame-unsigned.ipa` จาก **Artifacts** ไปไว้ใน `C:\Port_Game\Output_IPA\` แล้วเซ็นด้วยช่องทางติดตั้งที่ใช้ก่อนติดตั้งบน iPhone หรือ iPad
+สำหรับ **Time Stranger 1.2.1** ให้ใช้ workflow [Build Time Stranger IPA from thin inputs](.github/workflows/build-nxnative-thin.yml) ซึ่งใช้ Runner `xcode-27`, Xcode 27.2 และ nxnative commit `2f959ede5f1e08f10fe214e2e61933a051bdd515` IPA ชุดนี้กำหนดขั้นต่ำ **iOS/iPadOS 26.0** และต้องทดสอบกับอุปกรณ์ที่รองรับการรันเกม
 
-## ติดตั้ง Data และ Mods ผ่านแอปไฟล์
+1. ตรวจว่า workflow อยู่บน branch ที่จะรัน และ Private Release `time-stranger-inputs-v196608-dlc` มี `TimeStranger-1.2.1-dlc-build-inputs.zip` กับ `control.nacp` ตามที่สคริปต์คาดไว้
+2. เปิด **Actions → Build Time Stranger IPA from thin inputs → Run workflow** แล้วใช้ค่าเริ่มต้น `cheat_menu=false` สำหรับบิลด์ปกติ
+3. Runner ตรวจ SHA-256 ของอินพุต เตรียม executable และ shader คอมไพล์ไอคอน และแพ็กเป็น `TimeStranger-1.2.1-icon-dlc-unsigned.ipa` สคริปต์ตรวจไอคอน ชุด shader และตัวระบุ RomFS ก่อนอัปโหลด
+4. ดาวน์โหลด IPA จาก **Artifacts** ไปเก็บไว้ใน `Output_IPA/` แล้วเซ็นและติดตั้งด้วยชุดใบเซ็นของอุปกรณ์
 
-1. เปิด **Port Game** ครั้งแรก แอปจะสร้าง `Data` กับ `Mods` ใน Documents
-2. ไปที่ **ไฟล์ → บน iPhone/iPad ของฉัน → Port Game** แล้วคัดลอกเนื้อหาจาก `Local_Assets/Data/` ลงในโฟลเดอร์ `Data` ที่แอปสร้างไว้
-3. กลับมาเปิดแอปหรือกด **โหลดไฟล์ใหม่** ในตัวอย่างที่มากับโปรเจกต์ ข้อความอังกฤษจะเปลี่ยนจาก *pier* เป็น *lighthouse* และแสดงแหล่งที่มาเป็น `Data`
-4. คัดลอกเนื้อหาจาก `Local_Assets/Mods/` ลงในโฟลเดอร์ `Mods` แล้วโหลดใหม่ ข้อความจะเปลี่ยนเป็นภาษาไทยและแสดงแหล่งที่มาเป็น `Mods`
-5. เมื่อต้องการย้อนกลับเป็นอังกฤษ ให้นำไฟล์คำแปลออกจาก `Mods` แล้วโหลดใหม่
-
-## รูปแบบข้อความและฟอนต์
-
-ไฟล์ข้อความแต่ละชั้นใช้พาธ `Localization/strings.json` แอปเลือกค่าทีละรหัสตามลำดับ `Documents/Mods/` → `Documents/Data/` → `DefaultAssets/` ใน App Bundle รหัสที่ไม่มีในม็อดหรืออยู่ในไฟล์ JSON ที่อ่านไม่ได้จะตกไปใช้ค่าจากลำดับถัดไป ตัวอย่าง `Mods/Localization/strings.json` เป็นดังนี้
-
-```json
-{
-  "preview.title": "พร้อมออกสำรวจ",
-  "preview.body": "หยิบแผนที่แล้วเดินตามเส้นทางไปยังประภาคาร"
-}
-```
-
-- บันทึก JSON เป็น UTF-8 ใช้พาธและตัวพิมพ์ตามตัวอย่าง และคงรหัสข้อความกับตัวแปรเดิมเมื่อนำไปเชื่อมกับตารางคำแปลของเกม
-- หากต้องการทดสอบฟอนต์ ให้วางฟอนต์ TrueType ที่ได้รับอนุญาตและรองรับภาษาไทยไว้ที่ `Mods/Fonts/Thai.ttf` แล้วโหลดใหม่ แอปเลือกฟอนต์ตามลำดับเดียวกับข้อมูลและใช้ฟอนต์ระบบเมื่อหาไฟล์ที่อ่านได้ไม่เจอ
-- ตรวจตำแหน่งสระและวรรณยุกต์บนเครื่องจริง ถ้าเอนจินเกมจริงตัดบรรทัดภาษาไทยไม่ถูก ให้แก้ระบบตัดคำหรือแทรก Zero-Width Space (`U+200B`) เฉพาะจุดตัดคำที่จำเป็น
-
-## แบบฝึกหัดแรกสำหรับแยก IPA, Data และม็อด
-
-ใช้ข้อความตัวอย่างในโปรเจกต์เพื่อทดสอบตัวโหลดทีละชั้น หลังติดตั้งต้นแบบบน iPhone ให้ลองตามลำดับนี้
-
-| ไฟล์ที่วาง | ผลที่ควรเห็น |
-|---|---|
-| เปิดครั้งแรกโดยยังไม่คัดลอกไฟล์ | ข้อความอังกฤษลงท้ายด้วย *pier* และแหล่งที่มาเป็น App Bundle |
-| คัดลอกเฉพาะ Data | ข้อความอังกฤษลงท้ายด้วย *lighthouse* และแหล่งที่มาเป็น Data |
-| เพิ่ม Mods | ข้อความเปลี่ยนเป็นไทยและแหล่งที่มาเป็น Mods |
-| เอาเฉพาะรหัส `preview.body` ออกจากไฟล์ใน Mods | หัวข้อยังเป็นไทย ส่วนข้อความด้านล่างกลับมาเป็นอังกฤษจาก Data |
-
-ใน nxnative ชั้นข้อมูลเกมเรียกว่า **RomFS** โครงการมีโหมด `--romfs separate` สำหรับเก็บไฟล์ RomFS แยกจาก IPA และให้ย้ายไฟล์ไปยังตำแหน่งที่ตัวรันกำหนด การแยก RomFS ช่วยให้เข้าใจส่วน Data แต่การโหลดแพ็กภาษาเพิ่มต้องอาศัยรูปแบบไฟล์และวิธี override ที่ตัวรันหรือเกมรองรับโดยเฉพาะ [เอกสารต้นทางของ nxnative](https://github.com/seedds/nxnative/#install)
-
-## ตรวจความพร้อมของ nxnative
-
-ใช้ **Actions → Check nxnative iOS build → Run workflow** เมื่อ workflow อยู่ใน default branch แล้ว งานนี้ใช้ runner `xcode-27`, เลือก Xcode 27.2 และติดตั้ง Metal Toolchain กับ XcodeGen เพื่อคอมไพล์และลิงก์แอปด้วยข้อมูลจำลองของ nxnative ผลผ่านยืนยันว่า toolchain ใช้ build แอป iOS ของ nxnative ได้ การยืนยันว่าเกมรันได้ยังต้องใช้ iPhone หรือ iPad จริง [ตัวอย่างการทดสอบของ nxnative](https://github.com/seedds/nxnative/blob/main/.github/workflows/tests.yml) · [รายการ Xcode บน runner](https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md)
-
-สำหรับเครื่อง build ของคุณเอง nxnative รุ่นที่ตรวจระบุ Mac ชิป Apple Silicon, macOS 26.6 ขึ้นไป, Xcode 27.2 พร้อม iOS SDK และ Metal Toolchain, Python arm64 และแพ็กเกจตามคู่มือของโครงการ ถ้าจะส่ง RomFS เข้าเครื่องจริงทาง USB เครื่อง Mac ที่ต่อกับ iPhone ใช้ `libimobiledevice` ตามวิธีในคู่มือ [ข้อกำหนด nxnative](https://github.com/seedds/nxnative/#requirements) · [การติดตั้ง RomFS แยก](https://github.com/seedds/nxnative/blob/main/docs/development.md#quick-reinstalls)
-
-เมื่อใช้โหมดแยกข้อมูล nxnative อ่านภาพข้อมูลเกมจาก `Documents/romfs.img` และตรวจว่าเป็นภาพของ build เดียวกัน เอกสารระบุ `DM_ROMFS_OVERLAY` เป็นช่องทางแทนที่ไฟล์ใน RomFS ส่วนแพ็กแปลไทยของเกมจริงต้องระบุไฟล์หรือ archive ที่มีข้อความอังกฤษและทดลองแทนที่หนึ่งรายการบนเครื่องจริงก่อน [เอกสารการโหลด RomFS](https://github.com/seedds/nxnative/blob/main/docs/development.md#quick-reinstalls)
-
-บน Windows ลองแพ็กเฉพาะข้อมูลตัวอย่างของโปรเจกต์เพื่อศึกษารูปแบบ RomFS ได้จากรากโปรเจกต์ คำสั่งนี้ใช้ตัวแพ็กจาก nxnative ที่อยู่ใน `Workspace/nxnative` และบันทึกผลไว้ในโฟลเดอร์ local เท่านั้น
+กด Run จาก GitHub CLI ได้ด้วยคำสั่งนี้เมื่ออยู่ใน repository และล็อกอินแล้ว
 
 ```powershell
-New-Item -ItemType Directory -Force Workspace/Sample_Data | Out-Null
-python Workspace/nxnative/dm/tools/romfs_image.py Local_Assets/Data Workspace/Sample_Data/romfs.img --reuse
+gh workflow run build-nxnative-thin.yml -f cheat_menu=false
 ```
 
-สำหรับ *Digimon Story Time Stranger* โปรไฟล์ upstream ระบุ Title ID `010062E01FE0C000` และมีผลทดสอบอัปเดต 1.2.2 บน Mac ส่วนผลทดสอบ iPhone ของ 1.2.1 มาจาก build ที่ผู้ทดสอบระบุไว้ใน issue ให้เก็บเลขอัปเดตและ commit ของ nxnative ทุกครั้งที่ทดสอบเพื่อเปรียบเทียบผลได้ตรงรุ่น [โปรไฟล์เกม](https://github.com/seedds/nxnative/blob/main/dm/games/010062E01FE0C000/README.md) · [รายงานผลทดสอบ 1.2.1](https://github.com/seedds/nxnative/issues/872)
+workflow นี้กำหนด Title ID `010062E01FE0C000`, อัปเดต `v196608` และค่าแฮชเฉพาะ Time Stranger 1.2.1 สำหรับเกมอื่น ให้เตรียมอินพุตและโปรไฟล์ของเกมนั้น แล้วใช้ workflow สำหรับเกมนั้นหรือเริ่มจากคำสั่งของ nxnative บน Mac ที่ตั้งค่า toolchain แล้ว
+
+```bash
+python3 nxnative/scripts/build_ipa_from_nsp.py "$GAME_INPUT_DIR" \
+  --platform ios --title-id "$TITLE_ID" --package "$PACKAGE" \
+  --romfs separate --shader-files --work-dir "$WORK_DIR" -o "$OUTPUT_IPA"
+```
+
+กำหนดตัวแปรให้ตรงกับชื่อเกมและตำแหน่งไฟล์ก่อนรัน `--romfs separate` แยก RomFS ออกจาก IPA ส่วน DLC ขึ้นกับวิธีแพ็กของแต่ละบิลด์ ใน workflow Time Stranger ข้างต้น เราแยก DLC ออกด้วยและส่งเป็นโฟลเดอร์ `aoc` ต่างหาก [คู่มือ Build และส่ง RomFS ของ nxnative](https://github.com/seedds/nxnative/blob/2f959ede5f1e08f10fe214e2e61933a051bdd515/docs/development.md#quick-reinstalls)
+
+### แผนสำรองเมื่อ GitHub Actions ติด Billing
+
+เตรียม RomFS และอินพุตขนาดเล็กบน Windows แล้วรันขั้นตอน Xcode และ Metal โดยตรงบน **Mac Apple Silicon** เครื่อง Windows ของโปรเจกต์ใช้ Intel x64 จึงจัดสรร CPU หรือ RAM ให้ VMware Workstation เพื่อทดแทน Mac ในขั้นตอนนี้ไม่ได้ [ข้อกำหนดของ nxnative](https://github.com/seedds/nxnative/blob/2f959ede5f1e08f10fe214e2e61933a051bdd515/README.md#requirements) · [ข้อกำหนด VMware Workstation](https://knowledge.broadcom.com/external/article/315616)
+
+1. สำหรับ **One Piece Pirate Warriors 4 1.8.7** ใช้ `Output_IPA/OnePiecePW4-1.8.7-Mac-build-kit.zip` จากเครื่องนี้ แล้วย้ายไปแตกบน Mac ที่มี macOS 26.6 ขึ้นไปและ Xcode 27.2 ชุดนี้มีอินพุต Build กับสคริปต์ ส่วน RomFS, DLC และใบเซ็นอยู่ในเครื่องเดิม [ข้อกำหนด Xcode 27.2](https://developer.apple.com/documentation/xcode-release-notes/xcode-27_2-release-notes)
+2. เปิด Xcode 27.2 ให้ตั้งค่าครั้งแรกเสร็จ แล้วติดตั้ง Homebrew แบบ Apple Silicon ก่อนใช้สคริปต์ สคริปต์ตรวจ iOS SDK และ Metal Toolchain ติดตั้งแพ็กเกจที่ใช้ Build และดึง nxnative ตาม commit ที่กำหนด
+3. เปิด Terminal ในโฟลเดอร์ที่แตก ZIP แล้วรันคำสั่งด้านล่าง เมื่อผ่านการตรวจแพ็กเกจแล้ว IPA แบบ unsigned จะอยู่ใน `~/PortGame-Mac/attempts/pw4-*/verified/` แต่ละรอบเก็บ `build.log` แยก และใช้ cache การคอมไพล์ Metal ร่วมกันจาก `~/PortGame-Mac/metal-cache/`
+4. ย้าย IPA ที่ตรวจผ่านกลับมาเซ็นและทดสอบบน iPhone/iPad ชุด Build สำรองนี้สร้าง **รุ่นปกติของ One Piece 1.8.7** สำหรับทดสอบความเสถียร
+
+```bash
+bash build_one_piece_mac.sh
+```
+
+## 3. ติดตั้ง IPA, Data, DLC และ Mod TH
+
+1. เซ็น IPA และติดตั้งด้วยใบเซ็นที่ใช้กับ iPhone/iPad เครื่องนั้น สำหรับการอัปเดตแอปเดิม ให้สำรองเซฟ ใช้ทีมเซ็นและ Bundle ID เดิม แล้วติดตั้งทับ เปิดแอปครั้งแรกเพื่อให้มีโฟลเดอร์ Documents
+2. บน Windows ใช้ **Apple Devices → เลือกอุปกรณ์ → Files → แอปเกม** ผ่าน USB หรือคัดลอกผ่านแอป **ไฟล์ → บน iPhone/iPad ของฉัน → แอปเกม** วาง `RomFS.img` ที่ตรงกับ IPA ไว้ในราก Documents [คู่มือส่งไฟล์ของ Apple](https://support.apple.com/guide/devices-windows/transfer-files-between-your-devices-mchl4bd77d3a/windows)
+3. แตก DLC ZIP แล้ววางโฟลเดอร์ `aoc` ข้าง `RomFS.img` เปิดเกมและตรวจว่าเข้าเกมได้ เวอร์ชันถูกต้อง และบันทึกเกมพบ DLC ที่คาดไว้
+4. แตก Mod TH ZIP แล้ววางโฟลเดอร์ `Mods` ข้าง `RomFS.img` เพิ่มบรรทัด `DM_ROMFS_OVERLAY=Mods` ใน `env.txt` ที่ราก Documents โดยเก็บการตั้งค่าเดิมไว้
+5. สำหรับ `digimon_TH` เลือก **American English** แล้วปิดเปิดเกมใหม่เพื่อให้ม็อดแทนไฟล์ภาษานั้น การปิดม็อดทำได้โดยเอาบรรทัด `DM_ROMFS_OVERLAY=Mods` ออกแล้วเปิดเกมใหม่
+
+```text
+Documents/
+├── RomFS.img
+├── aoc/
+│   └── <หมายเลข>.img
+├── Mods/
+│   └── <ไฟล์ม็อดตามพาธของเกม>
+└── env.txt
+```
+
+สำหรับแพ็กไทยของเกมอื่น ให้เริ่มจากข้อความหนึ่งจุด ทดสอบการแทนไฟล์บนเครื่องจริง แล้วค่อยขยายไปยังเมนู บทสนทนา และฉากเนื้อเรื่อง ใช้โครงสร้าง archive และรูปแบบข้อความของเกมนั้น ตรวจรหัสข้อความ ตัวแปรแทนค่า ฟอนต์ สระ วรรณยุกต์ และการตัดบรรทัดหลังแพ็กกลับ [การตั้งค่า RomFS overlay ใน nxnative](https://github.com/seedds/nxnative/blob/2f959ede5f1e08f10fe214e2e61933a051bdd515/docs/development.md#quick-reinstalls)
+
+## 4. สูตรเกมเป็นตัวเลือกและรอผู้ใช้ยืนยัน
+
+- **ก่อนยืนยัน** ใช้บิลด์ปกติและส่ง IPA, Data + DLC และ Mod TH ตามขอบเขตเดิม เว้นงานสูตรไว้
+- **หลังยืนยัน** จดเกม เวอร์ชัน Build ID และค่าที่ผู้ใช้ต้องการ สำรองเซฟ ทำ IPA รุ่นสูตรแยกจากรุ่นปกติ แล้วทดสอบผลในเกมจริง การเปลี่ยนอัปเดตหรือเปลี่ยนเกมต้องตรวจตำแหน่งแพตช์ใหม่
+- สำหรับ Time Stranger 1.2.1 รุ่นที่ได้รับการยืนยันแล้ว ให้เปิด `cheat_menu` ตอน Run workflow เพื่อสร้าง `TimeStranger-1.2.1-cheat-menu-unsigned.ipa` เมนูนี้รวมในแอปและผูกกับ Build ID `8567DF0B7DC16822` ของเกมรุ่นที่ทดสอบ
+- ในรุ่นสูตร แตะ **รูปเฟืองตรงกลางขอบบน → ปัดขึ้นในกรอบเมนู → เงินเยนและ EXP → ใช้งาน** ครั้งแรกเมนูเสนอ 99,999,999 เยน และ EXP ×3 การตั้งเงินทำงานครั้งเดียวเมื่อเกมอ่านกระเป๋าเงิน ส่วนตัวคูณ EXP ปรับได้ ×1–×20 และกลับเป็น ×1 เมื่อปิดเปิดแอปใหม่
+
+บน iPhone ระบบสูตรไฟล์ของ nxnative รองรับการเขียนข้อมูล ส่วนป๊อปอัปของ Time Stranger ใช้โค้ดที่คอมไพล์เข้า IPA พร้อมจุดเชื่อมกับเกมรุ่นนั้น [เอกสารระบบสูตรของ nxnative บน iPhone](https://github.com/seedds/nxnative/blob/2f959ede5f1e08f10fe214e2e61933a051bdd515/docs/frontends.md#cheats)
+
+## 5. ตัวอย่างชุดไฟล์ Digimon Story Time Stranger 1.2.1
+
+ตำแหน่งบน Windows ด้านล่างเป็นที่เก็บไฟล์ของเครื่องนี้ เริ่มจากเลือก IPA หนึ่งแบบ แล้วใช้ Data + DLC และ Mod TH ชุดเดียวกัน
+
+| ส่วน | โฟลเดอร์ | ไฟล์ |
+| --- | --- | --- |
+| IPA ปกติ | `C:\Port_Game\Output_IPA` | `TimeStranger-1.2.1-icon-dlc-unsigned.ipa` หรือ `TimeStranger-1.2.1-icon-dlc-signed.ipa` |
+| IPA รุ่นสูตรที่ยืนยันแล้ว | `C:\Port_Game\Output_IPA` | `TimeStranger-1.2.1-cheat-menu-signed.ipa` |
+| IPA รุ่นสูตรสำหรับเซ็นเอง | `%USERPROFILE%\Desktop\Install_IOS\File_Game\Digimon` | `TimeStranger-1.2.1-cheat-menu-unsigned.ipa` |
+| Data รวม Update 1.2.1 | `%USERPROFILE%\Desktop\Install_IOS\File_Game\Digimon` | `RomFS.img` |
+| DLC 11 รายการ | `%USERPROFILE%\Desktop\Install_IOS\File_Game\Digimon` | `TimeStranger-1.2.1-DLC.zip` |
+| Mod TH | `%USERPROFILE%\Desktop\Install_IOS\File_Game\Digimon` | `TimeStranger-1.2.1-Mod-TH-digimon_TH.zip` |
+
+ชุดนี้ใช้ Bundle ID `org.nxnative.010062e01fe0c000` ทดสอบแล้วว่าไอคอนแสดงบน iPhone เกมโหลด DLC ครบ 11 รายการ และบทสนทนาในชินจูกุแสดงภาษาไทย รุ่นสูตรยืนยันจากบันทึกการต่อสู้ว่า **EXP 3 → 9** และบันทึกว่าตั้งเงินที่ **99,999,999 เยน** ส่วนหน้าเมนูแสดง **100,000,000 เยน** โดยยังไม่ได้ยืนยันสาเหตุที่ต่างกัน [ผล Build รุ่นปกติ](https://github.com/Watel2/Port_Game/actions/runs/45923387857) · [ผล Build รุ่นสูตร](https://github.com/Watel2/Port_Game/actions/runs/45931095927)
+
+## โปรเจกต์ตัวอย่างสำหรับลองตัวโหลดไฟล์
+
+[Source/PortGame.xcodeproj](Source/PortGame.xcodeproj) เป็นแอปตัวอย่าง iOS/iPadOS 17 สำหรับลองโหลด `Localization/strings.json` และฟอนต์ไทย Build ผ่าน [Build Unsigned iOS IPA](.github/workflows/build-ios.yml) ผลลัพธ์ชื่อ `PortGame-unsigned.ipa` ลำดับการอ่านของตัวอย่างคือ `Documents/Mods/` → `Documents/Data/` → App Bundle สำหรับเกมที่พอร์ตด้วย nxnative ให้ใช้โครงสร้าง Documents ในหัวข้อ 3

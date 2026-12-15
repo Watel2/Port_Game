@@ -66,7 +66,7 @@ def digest(path):
         return hashlib.file_digest(f, 'sha256').hexdigest()
 
 
-def validate_manifest(m):
+def validate_manifest(m, *, local_inputs=False):
     assert m['schema'] == 1 and m['nxnative_commit'] == COMMIT
     assert re.fullmatch('01[0-9A-F]{14}', m['title_id'])
     assert re.fullmatch('[A-Za-z0-9._-]{1,39}', m['version'])
@@ -82,6 +82,9 @@ def validate_manifest(m):
         names.add(row['name'])
         assert row['bytes'] >= 0 and re.fullmatch('[0-9a-f]{64}', row['sha256'])
     assert {prefix+n for n in ('RomFS.img','control.nacp','icon.jpg','ExeFS/main','ExeFS/main.npdm')} <= names
+    if local_inputs:
+        assert not m.get('parts'), 'Direct local inputs must not claim archive parts'
+        return
     assert 0 < len(m['parts']) < 1000
     for i, row in enumerate(m['parts']):
         assert row['name'] == f'input.part.{i:03d}' and 0 < row['bytes'] <= 1_500_000_000
@@ -174,7 +177,7 @@ def verify_ipa(path, m, image_identity):
 def build(a):
     assert subprocess.check_output(['git','-C',str(a.repo),'rev-parse','HEAD'],text=True).strip() == COMMIT
     m = json.loads((a.work/'build-manifest.json').read_text())
-    validate_manifest(m)
+    validate_manifest(m, local_inputs=getattr(a, 'local_inputs', False))
     sys.path[:0] = [str(a.repo/r) for r in ('scripts','dm/tools','dm/games')]
     up = importlib.import_module('build_ipa_from_nsp')
     image = a.work / f'extract/v{m["package"]}/RomFS.img'
