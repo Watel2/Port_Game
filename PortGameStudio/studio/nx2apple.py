@@ -341,7 +341,7 @@ def _build(root, report, name, ctx, resume_work=None, credit=None, credit_logo=N
     bundle = 'org.nxnative.' + profile.id.lower() + '.nx2apple'
     args = [str(work), '--title-id', profile.id, '--expect-title-id', profile.id,
             '--package', 'v' + str(profile.package), '--platform', 'ios', '--romfs', 'separate',
-            '--keep-extracted', '--app-name', name + ' NX2Apple', '--bundle-id', bundle,
+            '--keep-extracted', '--app-name', name, '--bundle-id', bundle,
             '--no-fetch-cheats', '--progress', 'json', '-o', str(ipa)]
     from .ios_credit import default_logo_path, normalize_credit
     credit_text = normalize_credit(credit)

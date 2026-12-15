@@ -261,29 +261,35 @@ def inject_credit_into_ipa(ipa_path, credit=DEFAULT_CREDIT, logo_path=None):
             plist_name = plists[0]
             app_dir = plist_name.rsplit("/", 1)[0] + "/"
             logo_entry = app_dir + LOGO_RESOURCE
+            plist_date_time = zin.getinfo(plist_name).date_time
             with ZipFile(tmp, "w", compression=ZIP_DEFLATED) as zout:
                 for info in zin.infolist():
                     if logo is not None and info.filename == logo_entry:
                         continue
-                    data = zin.read(info.filename)
-                    if info.filename == plist_name:
-                        fmt = plistlib.FMT_BINARY if data.startswith(b"bplist00") else plistlib.FMT_XML
-                        parsed = plistlib.loads(data)
-                        parsed["DMBuildCredit"] = cleaned
-                        if logo is not None:
-                            parsed["DMBuildCreditLogo"] = LOGO_RESOURCE
-                        data = plistlib.dumps(parsed, fmt=fmt)
-                        new_info = ZipInfo(filename=info.filename, date_time=info.date_time)
-                        new_info.compress_type = info.compress_type or ZIP_DEFLATED
-                        new_info.external_attr = info.external_attr
-                        zout.writestr(new_info, data)
+                    new_info = ZipInfo(filename=info.filename, date_time=info.date_time)
+                    new_info.compress_type = (info.compress_type or ZIP_DEFLATED) if info.filename == plist_name else info.compress_type
+                    new_info.create_system = info.create_system
+                    new_info.external_attr = info.external_attr
+                    new_info.internal_attr = info.internal_attr
+                    new_info.flag_bits = info.flag_bits
+                    if info.is_dir():
+                        zout.writestr(new_info, b"")
                     else:
-                        new_info = ZipInfo(filename=info.filename, date_time=info.date_time)
-                        new_info.compress_type = info.compress_type
-                        new_info.external_attr = info.external_attr
+                        data = zin.read(info.filename)
+                        if info.filename == plist_name:
+                            fmt = plistlib.FMT_BINARY if data.startswith(b"bplist00") else plistlib.FMT_XML
+                            parsed = plistlib.loads(data)
+                            parsed["DMBuildCredit"] = cleaned
+                            if logo is not None:
+                                parsed["DMBuildCreditLogo"] = LOGO_RESOURCE
+                            data = plistlib.dumps(parsed, fmt=fmt)
                         zout.writestr(new_info, data)
                 if logo is not None:
-                    zout.writestr(logo_entry, logo.read_bytes())
+                    logo_info = ZipInfo(filename=logo_entry, date_time=plist_date_time)
+                    logo_info.compress_type = ZIP_DEFLATED
+                    logo_info.create_system = 3
+                    logo_info.external_attr = 0o100644 << 16
+                    zout.writestr(logo_info, logo.read_bytes())
         with ZipFile(tmp, "r") as zcheck:
             if zcheck.testzip() is not None:
                 raise ValueError("Credit-injected IPA failed CRC check")

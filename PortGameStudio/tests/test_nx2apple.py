@@ -198,6 +198,29 @@ class NX2AppleTests(unittest.TestCase):
                 wsm.assert_not_called()
             window.close()
 
+    def test_build_uses_clean_app_name_without_nx2apple_suffix(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            work = root / 'Workspace/NX2Apple/job'
+            work.mkdir(parents=True)
+            report = dict(title_id=PROFILE.id, version='7.3.0', package=1376256, build_id='a' * 32,
+                          romfs=dict(bytes=100, identity=dict(size=100, index='0123')))
+            captured = {}
+
+            def fake_invoke(r, action, ctx, req=None):
+                captured['request'] = req
+                raise RuntimeError('stop before validate')
+
+            with patch('studio.nx2apple.check', return_value={'ready': True}), \
+                    patch('studio.nx2apple.stage', return_value=work), \
+                    patch('studio.nx2apple.invoke', side_effect=fake_invoke):
+                with self.assertRaisesRegex(RuntimeError, 'stop before validate'):
+                    nx2apple.build(root, report, 'Inazuma Eleven Victory Road', core.Context())
+
+            args = captured['request']['arguments']
+            self.assertEqual(args[args.index('--app-name') + 1], 'Inazuma Eleven Victory Road')
+            self.assertEqual(args[args.index('--bundle-id') + 1], f'org.nxnative.{PROFILE.id.lower()}.nx2apple')
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -5,7 +5,7 @@ import struct
 import tempfile
 import unittest
 from pathlib import Path
-from zipfile import ZipFile
+from zipfile import ZipFile, ZipInfo
 
 from PySide6.QtWidgets import QApplication
 
@@ -38,7 +38,10 @@ class IOSCreditTests(unittest.TestCase):
             }
             with ZipFile(ipa, "w") as z:
                 z.writestr(app + "Info.plist", plistlib.dumps(plist))
-                z.writestr(app + "DmIOS", _minimal_ios_macho())
+                exec_info = ZipInfo(app + "DmIOS")
+                exec_info.create_system = 3
+                exec_info.external_attr = 0o100755 << 16
+                z.writestr(exec_info, _minimal_ios_macho())
                 z.writestr(app + "Assets.car", b"car")
                 z.writestr(app + "romfs.id", f"DMROMFSID1 title={profile.id} version={profile.version} build=v{profile.package} size=100 index=0123456789abcdef")
 
@@ -49,6 +52,12 @@ class IOSCreditTests(unittest.TestCase):
             ios_credit.inject_credit_into_ipa(ipa, "Port by WaTel2", logo_path=default_logo)
             with ZipFile(ipa, "r") as z:
                 self.assertIn(app + "credit_logo.png", z.namelist())
+                dmios_info = z.getinfo(app + "DmIOS")
+                self.assertEqual(dmios_info.create_system, 3)
+                self.assertEqual(dmios_info.external_attr, 0o100755 << 16)
+                logo_info = z.getinfo(app + "credit_logo.png")
+                self.assertEqual(logo_info.create_system, 3)
+                self.assertEqual(logo_info.external_attr, 0o100644 << 16)
             report = core.validate_ipa(ipa, profile, core.Context())
             self.assertEqual(report["credit"], "Port by WaTel2")
             self.assertEqual(report["version"], profile.version)
