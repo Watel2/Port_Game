@@ -15,6 +15,9 @@ if workflow_source.is_file():
     shutil.copyfile(workflow_source, workflow_dest / workflow_source.name)
 for name in ("main.py", "requirements.txt", "setup.ps1", "build.ps1", "run.cmd", "windows.manifest", "README-TH.txt", "THIRD-PARTY-NOTICES.txt"):
     shutil.copyfile(source / name, target / name)
+versions_manifest = source.parent / "versions.json"
+if versions_manifest.is_file():
+    shutil.copyfile(versions_manifest, target / "versions.json")
 for folder in ("studio", "tools", "tests"):
     for item in (source / folder).rglob("*.py"):
         rel = item.relative_to(source)

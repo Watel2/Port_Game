@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "apps": {
+    "port_game_studio": "0.4.3",
+    "android_port_studio": "0.3.2"
+  },
+  "engines": {
+    "nxnative_studio": {
+      "repository": "seedds/nxnative",
+      "commit": "1dae211a99e0089a096396001ecb1a65d6c11beb",
+      "used_by": [
+        "reusable-ios-studio-build.yml",
+        "studio_game_build.py",
+        "build_inputs.py",
+        "wsm_probe.py"
+      ]
+    },
+    "nxnative_legacy": {
+      "repository": "seedds/nxnative",
+      "commit": "2f959ede5f1e08f10fe214e2e61933a051bdd515",
+      "used_by": [
+        "build-studio-time-stranger.yml",
+        "build-monster-hunter-rise.yml",
+        "build-one-piece-pw4.yml",
+        "build_thin_ipa.py"
+      ]
+    },
+    "nx2arm": {
+      "revision": "18a440dc1f28038309ed2ac76df87ae1e3d73ade",
+      "archive_sha256": "3e97178be4de95ab3cb476eb75227f1d81d70437b7c3f5640cd7d518a60bde91"
+    },
+    "peanuts": {
+      "version": "0.1.11",
+      "source_commit": "663e598b3c9381410eae6ba66be1afe7dbf587ce",
+      "apk_sha256": "48ca2bc9b3f3faa42f789f774a9604ad0f58bfa07232942197d9fb36547acda8"
+    }
+  },
+  "ci": {
+    "xcode_runner": "xcode-27",
+    "xcode_developer_dir": "/Applications/Xcode_27.2.app/Contents/Developer",
+    "python_version": "3.14"
+  }
+}

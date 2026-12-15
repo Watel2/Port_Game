@@ -15,7 +15,18 @@ import time
 from pathlib import Path
 from zipfile import ZipFile
 
-COMMIT = '1dae211a99e0089a096396001ecb1a65d6c11beb'
+def _load_commit():
+    default = '1dae211a99e0089a096396001ecb1a65d6c11beb'
+    manifest = Path(__file__).resolve().parents[2] / 'versions.json'
+    if manifest.is_file():
+        try:
+            return json.loads(manifest.read_text(encoding='utf-8')).get('engines', {}).get('nxnative_studio', {}).get('commit', default)
+        except (OSError, ValueError):
+            return default
+    return default
+
+
+COMMIT = _load_commit()
 BUILD_RESERVE = 8 << 30
 
 

@@ -9,9 +9,10 @@ from pathlib import Path
 
 from . import core
 from .profiles import Profile
+from .versions import nxnative_studio_commit
 
 WORKFLOW = 'build-studio-game.yml'
-UPSTREAM = '1dae211a99e0089a096396001ecb1a65d6c11beb'
+UPSTREAM = nxnative_studio_commit()
 PART_SIZE = 1_500_000_000
 
 

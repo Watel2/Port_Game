@@ -8,7 +8,18 @@ import sys
 import time
 from pathlib import Path
 
-COMMIT = '1dae211a99e0089a096396001ecb1a65d6c11beb'
+def _load_commit():
+    default = '1dae211a99e0089a096396001ecb1a65d6c11beb'
+    for parent in Path(__file__).resolve().parents:
+        candidate = parent / 'versions.json'
+        if candidate.is_file():
+            try:
+                return json.loads(candidate.read_text(encoding='utf-8')).get('engines', {}).get('nxnative_studio', {}).get('commit', default)
+            except (OSError, ValueError):
+                return default
+    return default
+
+COMMIT = _load_commit()
 
 
 def windows_reader(romfs):
