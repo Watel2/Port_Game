@@ -4,6 +4,12 @@
 
 > **เริ่มทุกเกมด้วยบิลด์ปกติ** พอร์ตเกม ตรวจอัปเดตและ DLC และทำม็อดภาษาไทยตามที่ขอได้เลย งานสูตรเป็นตัวเลือก ให้รอผู้ใช้ยืนยันอย่างชัดเจนสำหรับ **เกมนั้นและสูตรที่ต้องการ** ก่อนเริ่มทำสูตรหรือเปิดตัวเลือก Build สูตร การยืนยันสำหรับ Digimon 1.2.1 ใช้กับงานสูตรของเกมรุ่นนั้นเท่านั้น
 
+## ภาพรวมแอป Desktop และระบบ CI/CD ปัจจุบัน
+
+- **Port Game Studio** ([PortGameStudio/main.py](PortGameStudio/main.py)): แอปหลักบน Windows รวมโหมด **iOS** (GitHub Actions / WSM / NX2Apple) และ **Android** (`nx2arm` / `Peanuts`) ในโปรแกรมเดียว พร้อมปุ่มตรวจความสมบูรณ์ `.nsp` (PFS0/NCA SHA-256), Buffered Worker Logging, Concurrent Remote Poller และ **Storage & Cache Manager** ในหน้า Settings
+- **การสร้างแพ็กเกจ Release**: สั่งรัน `PortGameStudio/build.ps1 -PackageZip` หรือ `AndroidPortStudio/build.ps1 -PackageZip` เพื่อส่งออกไฟล์ไปยัง `Releases/` นอกซอร์สโค้ดพร้อมไฟล์ `.sha256`
+- **การคุมเวอร์ชันและ CI**: [versions.json](versions.json) เป็น Single Source of Truth สำหรับเวอร์ชันเอนจินทั้งหมด, ทดสอบอัตโนมัติทุก push/PR ผ่าน [CI Unit Tests](.github/workflows/ci-tests.yml), และใช้ Reusable Workflow [reusable-ios-studio-build.yml](.github/workflows/reusable-ios-studio-build.yml) สำหรับงาน Build iOS กลาง
+
 ## 1. เตรียมไฟล์และระบุรุ่นเกม
 
 1. เตรียมไฟล์เกมที่คุณมีสิทธิ์ใช้ ตัวอัปเดต และ DLC ที่ต้องการ เก็บต้นฉบับไว้ใน `Game/` และใช้ `Workspace/` สำหรับไฟล์ที่แตกจากแพ็กเกจ เก็บไฟล์กุญแจ ใบเซ็น และข้อมูลเซฟไว้ในเครื่อง
