@@ -548,8 +548,9 @@ class MainWindow(QMainWindow):
         layout.addLayout(hrow(label("Base", "Tiny"), self.base_combo, label("Update", "Tiny"), self.update_combo))
         self.scan_btn = button("1. สแกนไฟล์", self.scan_current)
         self.inspect_btn = button("2. ตรวจ metadata", self.inspect_current)
+        self.verify_nsp_btn = button("ตรวจความสมบูรณ์ NSP", self.verify_nsp_current)
         self.prepare_btn = button("3. เตรียม RomFS / DLC", self.prepare_current, True)
-        layout.addLayout(hrow(self.scan_btn, self.inspect_btn, None, self.prepare_btn))
+        layout.addLayout(hrow(self.scan_btn, self.inspect_btn, self.verify_nsp_btn, None, self.prepare_btn))
         build_card, bl = box(margins=16)
         self.build_description = label("เลือกเกมเพื่อดูโปรไฟล์ Build", "Muted", True)
         self.backend_combo = QComboBox()
@@ -757,6 +758,51 @@ class MainWindow(QMainWindow):
         records, root, keys = list(self.current_records), self.store.root, self.keys_path()
         self.start("ตรวจ metadata", lambda ctx: core.inspect_packages(root, keys, records, p["title_id"], ctx),
                    lambda rows: self.save_inventory(p["id"], rows), project=p)
+
+    def verify_nsp_current(self):
+        if not self.current_project or not self.current_records:
+            return self.status.setText("กรุณาสแกนไฟล์ก่อน")
+        row_idx = self.files.currentRow()
+        if 0 <= row_idx < len(self.current_records):
+            selected = [self.current_records[row_idx]]
+        else:
+            selected = list(self.current_records)
+        seen = set()
+        nsp_rows = []
+        for row in selected:
+            path = row["path"]
+            if path in seen:
+                continue
+            seen.add(path)
+            if Path(path).suffix.lower() == ".nsp":
+                nsp_rows.append(row)
+        if not nsp_rows:
+            return self.status.setText("ตรวจความสมบูรณ์ SHA-256 รองรับเฉพาะไฟล์ .nsp แบบไม่บีบอัด (PFS0)")
+        p = dict(self.current_project)
+        targets = [r["path"] for r in nsp_rows]
+
+        def run_checks(ctx):
+            from . import integrity
+            results = []
+            for path in targets:
+                res = integrity.check_nsp(path, ctx, path_adapter=core.io_path)
+                results.append(res)
+                ctx.log(f"{Path(path).name}: {'ผ่าน' if res['all_content_ids_match'] else 'พบแฮชไม่ตรง'} ({len(res['nca'])} NCA)")
+            return dict(
+                checked=len(results),
+                matched=sum(1 for r in results if r["all_content_ids_match"]),
+                all_content_ids_match=all(r["all_content_ids_match"] for r in results),
+                files=results,
+            )
+
+        def done(result):
+            if result["all_content_ids_match"]:
+                self.status.setText(f"ตรวจ NSP ผ่านครบ {result['checked']} ไฟล์ (NCA SHA-256 ตรง content ID)")
+            else:
+                mismatched = result["checked"] - result["matched"]
+                self.status.setText(f"พบ NCA แฮชไม่ตรง content ID ใน {mismatched}/{result['checked']} ไฟล์ • ดูรายละเอียดในหน้ารายงานผล")
+
+        self.start("ตรวจความสมบูรณ์ NSP", run_checks, done, project=p)
 
     def prepare_current(self):
         if not self.current_project or not self.current_records or self.base_combo.currentData() is None:
