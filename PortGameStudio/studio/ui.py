@@ -1043,6 +1043,15 @@ class MainWindow(QMainWindow):
         gl.addLayout(hrow(button("เข้าสู่ระบบ GitHub…", self.login_github), button("ตรวจการเชื่อมต่อ", self.connect_github), None))
         gl.addWidget(label("ใช้บัญชีที่ล็อกอินผ่าน GitHub CLI • การเข้าสู่ระบบจะเปิดหน้าต่างคำสั่งและเบราว์เซอร์", "Tiny", True))
         layout.addWidget(github)
+        storage_card, st_l = box(margins=20)
+        st_l.addWidget(label("Storage & Cache", "Section"))
+        self.last_storage_report = None
+        self.storage_summary = label("กดสแกนพื้นที่เพื่อตรวจ build เก่าและไฟล์ชั่วคราว (ไม่แตะไฟล์เกมและ prod.keys)", "Muted", True)
+        st_l.addWidget(self.storage_summary)
+        self.scan_storage_btn = button("สแกนพื้นที่ดิสก์", self.scan_storage_current)
+        self.clean_storage_btn = button("ล้าง build เก่าและไฟล์ชั่วคราว…", self.clean_storage_current)
+        st_l.addLayout(hrow(self.scan_storage_btn, self.clean_storage_btn, None))
+        layout.addWidget(storage_card)
         self.tool_status = label("", "Muted", True)
         layout.addWidget(self.tool_status)
         layout.addStretch()
@@ -1108,6 +1117,63 @@ class MainWindow(QMainWindow):
             self.github_label.setText(text + f"\nBuild: {result['repo']}\nPrivate storage: {result['storage']}")
 
         self.start("ตรวจ GitHub", lambda ctx: core.github_status(repo, storage, ctx), done, record=not silent, quiet=silent)
+
+    def _format_storage_summary(self, report):
+        reclaimable = [c for c in report["candidates"] if c["reclaimable"]]
+        by_cat = {}
+        for item in reclaimable:
+            by_cat[item["category"]] = by_cat.get(item["category"], 0) + 1
+        cat_text = ", ".join(f"{k}: {v}" for k, v in sorted(by_cat.items())) or "ไม่มี"
+        free_text = core.size_text(report["drive"]["free_bytes"])
+        reclaim_text = core.size_text(report["reclaimable_bytes"])
+        return f"พื้นที่ว่างไดรฟ์: {free_text} • ล้างได้ปลอดภัย: {reclaim_text} ({len(reclaimable)} รายการ: {cat_text})"
+
+    def scan_storage_current(self):
+        if self.worker:
+            return self.status.setText("รองานในเครื่องจบก่อน")
+        from . import disk_manager
+        root = self.store.root
+
+        def done(report):
+            self.last_storage_report = report
+            text = self._format_storage_summary(report)
+            self.storage_summary.setText(text)
+            self.status.setText(text)
+
+        self.start("สแกนพื้นที่ดิสก์", lambda ctx: disk_manager.scan_workspace(root, ctx), done, record=False)
+
+    def clean_storage_current(self):
+        if self.worker:
+            return self.status.setText("รองานในเครื่องจบก่อน")
+        if not self.last_storage_report:
+            return self.status.setText("กรุณากดสแกนพื้นที่ดิสก์ก่อน")
+        reclaimable = [c for c in self.last_storage_report["candidates"] if c["reclaimable"]]
+        if not reclaimable:
+            return self.status.setText("ไม่มีไฟล์ build เก่าหรือไฟล์ชั่วคราวที่ต้องล้าง")
+        by_cat = {}
+        for item in reclaimable:
+            by_cat[item["category"]] = by_cat.get(item["category"], 0) + 1
+        details = "\n".join(f"- {k}: {v} รายการ" for k, v in sorted(by_cat.items()))
+        total_text = core.size_text(sum(c["bytes"] for c in reclaimable))
+        answer = QMessageBox.question(
+            self,
+            "ยืนยันการล้างไฟล์ชั่วคราว",
+            f"จะลบ {len(reclaimable)} รายการ ({total_text}):\n{details}\n\n"
+            "โฟลเดอร์ Game/ และ prod.keys จะไม่ถูกแตะต้อง\nดำเนินการหรือไม่?",
+        )
+        if answer != QMessageBox.Yes:
+            return
+        from . import disk_manager
+        root = self.store.root
+        paths = [c["path"] for c in reclaimable]
+
+        def done(result):
+            freed_text = core.size_text(result["freed_bytes"])
+            self.status.setText(f"ล้างไฟล์ชั่วคราวแล้ว {len(result['removed'])} รายการ ({freed_text})")
+            self.last_storage_report = None
+            self.storage_summary.setText(f"ล้างแล้ว {freed_text} • กดสแกนพื้นที่ดิสก์อีกครั้งเพื่ออัปเดต")
+
+        self.start("ล้างไฟล์ชั่วคราว", lambda ctx: disk_manager.reclaim_candidates(root, paths, ctx, dry_run=False), done, record=False)
 
     def state_text(self, state, payload=None):
         payload = payload or {}
