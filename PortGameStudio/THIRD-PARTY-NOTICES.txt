@@ -1,0 +1,32 @@
+Port Game Studio uses the following unmodified components:
+
+Python 3.14 — Python Software Foundation License
+https://www.python.org/
+
+Qt 6 / PySide6 / Shiboken6 — Qt for Python, dynamically linked libraries.
+The Qt for Python wheel declares LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only.
+https://doc.qt.io/qtforpython-6/
+Corresponding Qt for Python sources:
+https://code.qt.io/cgit/pyside/pyside-setup.git/?h=6.12.0
+Qt sources:
+https://code.qt.io/cgit/qt/qtbase.git/?h=6.12.0
+The supplied Python source and portable DLL layout permit modifying the application
+and replacing/rebuilding the dynamically linked Qt components.
+
+PyInstaller — GPL with an exception allowing bundled applications.
+https://pyinstaller.org/en/stable/license.html
+
+GitHub CLI and nx_extract are external tools, not bundled in this application.
+Game data, game executable inputs, keys and signing certificates are not bundled.
+Windows fonts are read from the user's installed Windows Fonts directory;
+Microsoft font files are not included in the distribution.
+
+lz4 Python binding 4.4.5 — BSD license, including the bundled LZ4 library.
+See LICENSES/lz4-LICENSE. Used for read-only local executable inspection.
+The pinned nxnative source readers are loaded externally from the configured workspace, not bundled here.
+NX2Apple integration (Windows local build)
+The adapter invokes a separately installed checkout of LNPANDY/NX2Apple (MIT),
+which uses seedds/nxnative and its own third-party dependencies.
+NX2Apple engine, Apple SDKs, compilers, keys and game data are not bundled in this application.
+See Tools/NX2Apple/source/LICENSE and its dependency notices for the installed tools.
+
