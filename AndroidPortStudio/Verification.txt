@@ -1,0 +1,119 @@
+Android Port Studio 0.3.1 — Existing Peanuts Hybrid packs
+
+PASS: Actual Octopath Traveler v327680 on Android: existing listed pack points
+      at the same Hybrid directory (storage/emulated/0 and sdcard aliases).
+      SHA-256 of PC module code/keys/tables matches the device.
+      import_pack correctly refuses built; Studio skips redundant import only
+      after the above verification, then prepare returns Preparing started.
+PASS: Regression tests cover same pack reuse, different path and changed code.
+      No overwrite performed by the workaround. Device-side Prepare may update
+      its own pack as usual. Successful gameplay is not established here.
+
+Earlier 0.3.0 verification:
+
+PASS: Separate nx2arm and Peanuts Build pages, engine selectors synchronized.
+PASS: Actual Peanuts pack_android.py on Windows, pinned source archive verified.
+      Digimon 1.2.1 v196608 extracted from Base + Update, 11 DLC included.
+      main/subsdk0/sdk rewritten; pack.tsv identity and module/key/fixup files
+      verified. Code pack approx 69.8 MiB, no Shader library, pack_ready=false.
+PASS: Separate PC dump, extraction/code logs and engine cache retained.
+PASS: Repeated PC build reused extraction/code cache; exit 0.
+PASS: 20 automated tests, including synchronized selectors, no-device PC build,
+      pack identity, incomplete-shader status, hardlinks and explicit opt-in.
+LIMITATION: Android import_pack -> Prepare hand-off is implemented through the
+      official interface but has not been validated to completion on a device.
+      Code reuse depends on Peanuts verification. This is an experimental mode,
+      not a guarantee that only shaders run on the phone or that the game plays.
+No game or APK was installed on a device in this development run.
+
+Earlier 0.2.0 verification:
+
+PASS: Added engine selection and dedicated Peanuts Launcher page.
+PASS: Official Launcher 0.1.11 APK digest matches GitHub release v0.1.11-1.
+      APK package dev.nxnative.android.peanuts, minSdk 31, targetSdk 35 observed
+      from the exact APK. Complete corresponding source is bundled.
+PASS: Installed and launched on realme RMX3301 Android 14.
+PASS: Prepared Digimon v196608 (1.2.1), with 11 DLC inputs, using hardlinks.
+      Transferred all 13 files, 13,035,451,167 bytes; device sizes verified.
+PASS: Peanuts control interface status/nav/build commands answer by request ID.
+PASS: Firmware 23.5.0 initially failed with old keys missing application key 16.
+      User-supplied Keys-23.5.0 imported; app reports keys=true, firmware=true.
+      No key values are in this distribution. Temporary shared key copy removed.
+PASS: 15 tests including version mismatch/explicit opt-in and request routing.
+PASS: Phone screen timeout set to 10 minutes through Android Settings at user request.
+
+LIMITATION: This adapter uses the official shared Launcher and on-device build,
+not a Windows Peanuts APK compiler. PC-side full shader/pack build is not verified.
+Digimon 1.2.1 is not the registered 1.2.2 profile. Latest observed build stopped
+at Checking the game files with wrong_version. Build-anyway commands were
+accepted but have not established a completed pack or successful gameplay.
+No Peanuts game was successfully launched in this verification.
+nx2arm Gundam and its saves were not replaced by the Peanuts experiment.
+
+Earlier nx2arm verification:
+
+LATEST: Full Gundam 1.0.1 CLI build completed, exit 0, final result returned.
+Title 010093C01F256000, version v65536, package org.nx2a.t010093c01f256000.
+APK 4,392,041 bytes; Data pack 111 files, approximately 5.5 GB.
+APK ZIP CRC/Manifest/ARM64 library and matching Data identity verified.
+The failed packaging callback now accepts both one- and three-argument forms.
+All 10 regression tests pass. Build reused the existing cached artifacts.
+No app installed in this verification run (installed=false).
+
+Earlier verification history:
+
+0.1.3 fixes embedded-Python isolation dropping the helper script directory
+from sys.path. sitecustomize restores only the existing entry script directory,
+allowing patch_nso.py to import sibling nso_asm.py without changing the engine.
+PASS: Real Gundam rtld module rewritten with DM_TARGET=android via embedded
+      runtime, exit 0. This verifies the import fix, not whole-game compatibility.
+
+Gundam build log confirms extraction succeeded (95 files, 5.4 GB).
+Build stopped before shader decode because no Android device was connected.
+0.1.2 translates that specific failure into actionable ADB instructions and
+passes the GUI-selected device serial to the build. The subsequent user build
+completed rewrite/shader/host/APK stages; 0.1.4 completes its failed Data stage.
+
+PASS: Actual Gundam merged XCI CNMT reports Application 010093C01F256000 v0
+      and Patch 010093C01F256800 v65536. studio-inspect returns v65536 correctly.
+      No Android profile exists; supported=false is retained (not hidden).
+PASS: Six regression tests including CNMT version inference and reader failures.
+
+PASS: Windows x64 executable built with PyInstaller 6.22.3 / PySide6 6.12.0.
+PASS: Frozen executable starts and captures rendered Thai UI.
+PASS: Separate bundled CPython 3.14.0 invokes nx2arm CLI (not a frozen import).
+PASS: profiles --all --json: 216 entries. Android-only profiles: 115.
+PASS: Clean bundled engine archive extracted and profiles command ran without .git.
+PASS: Archive SHA-256 verified; no NSP/XCI/IPA/prod.keys/title.keys/.p12 entries.
+PASS: Real Digimon inputs inspected through hardlink staging:
+      title 010062E01FE0C000, update v196608 (1.2.1), DLC 11.
+      Profile is wip, tested v262144 (1.2.2), derived=true is correctly reported.
+PASS: Async Qt worker invokes CLI and returns parsed profile JSON.
+PASS: ADB devices command returns [] (no Android device attached).
+PASS: Four backend regression tests, including stale source/hardlink staging,
+      retained [vN] tags, unsupported JSON, explicit serial/no replace-signer,
+      APK native-library contract and data manifest validation.
+PASS: Tool downloader resolves official NDK r27c Windows ZIP, 781511249 bytes,
+      with upstream checksum. Missing-NDK checker corrected in process-local bridge.
+
+PASS: Installed NDK r27c on this PC through the packaged runtime and official
+      downloader, verified checksum, extraction stage succeeded.
+PASS: Final doctor reports all required tools ready (Python, NDK, .NET and keys).
+      ADB is available. Toolchain state is separate from the iOS program.
+
+NOT TESTED: APK installation and gameplay on Android hardware.
+The GUI blocks a game build below 20 GB or twice the selected input size.
+The installer/download buttons invoke the real upstream CLI, not simulated jobs.
+Android compatibility is game/version/GPU-specific; wip is not a stable release.
+Android Port Studio 0.3.2 — Peanuts APK + Data export
+PASS: Regression coverage rejects incomplete / wrong-title jobs, private paths,
+      corrupt pulls; completed export creates guide, checksums and final folder.
+PASS: UI routes the selected Peanuts plan, Android serial and output directory.
+      Export reads only Launcher APK, listed game dump and pack. No console keys,
+      firmware, saves or custom GPU drivers are included.
+      Each export gets a separate timestamped directory; failed/cancelled exports
+      retain .partial and are never presented as complete.
+FIX: Pending adopted Prepare job now receives the official card Start command.
+LIMITATION: Completed shaders may require Prepare again on a different GPU.
+      APK is a shared Launcher, not an independent per-game application.
+

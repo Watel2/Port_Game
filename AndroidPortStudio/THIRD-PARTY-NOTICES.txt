@@ -1,0 +1,39 @@
+Android Port Studio wrapper: GPL-3.0-or-later. Complete wrapper source is in Source/.
+Peanuts Native 0.1.11 official APK, tag v0.1.11-1, is included in assets/peanuts/.
+Repository: https://github.com/igawa6/peanuts-native
+Corresponding complete tracked source: assets/peanuts/peanuts-source.zip
+Source revision: 663e598b3c9381410eae6ba66be1afe7dbf587ce
+APK SHA-256: 48ca2bc9b3f3faa42f789f774a9604ad0f58bfa07232942197d9fb36547acda8
+Root sources retain MIT notices. The Android combined work includes GPL-3.0-or-later
+components. See android/NOTICE.md and component COPYING/LICENSE files in that source.
+No Peanuts source was modified; Studio uses the official launcher/control interface.
+The bundled game catalogue records supported profile builds, not guaranteed playability.
+CNMT metadata reader: nx_extract from the existing local nxnative toolset,
+GPL-3.0; complete reader source and LibHac MIT notice are in tools/nx_extract/Sources/.
+metadata_inspect.py reads content versions; the bridge supplies verified versions
+to the upstream filename-version reader without renaming original files.
+nx2arm: https://github.com/zFitness/nx2arm
+Pinned source snapshot and its own third-party notices: assets/nx2arm-engine.zip
+Revision and SHA-256: assets/engine.json. No game dumps or keys are bundled.
+The upstream source is unmodified. engine_entry.py applies a documented process-local
+NDK checker correction for the pinned revision (missing NDK must not report ready).
+
+PySide6 / Qt 6.12: LGPLv3, dynamically linked, licenses in LICENSES/.
+The one-directory distribution permits replacing compatible Qt/PySide6 libraries.
+Corresponding Qt source: https://download.qt.io/archive/qt/6.12/
+PySide source: https://code.qt.io/cgit/pyside/pyside-setup.git/
+Source can be rebuilt or modified; no signature or DRM prevents relinking.
+
+CPython 3.14.0 embedded Windows x64: PSF license, runtime/LICENSE.txt.
+Runtime dependencies and their notices are included in runtime/site-packages/*.dist-info/:
+lz4, capstone, Pillow, fonttools, PyYAML, pycryptodome.
+PyInstaller bootloader uses its GPL exception permitting bundled applications.
+Windows fonts are read from the user's Windows installation, not redistributed.
+
+Rebuild on Windows x64: create a Python 3.14 venv, install requirements.txt,
+prepare runtime/ and assets/ with prepare_bundle.py (requires the pinned nx2arm
+checkout at ../Workspace/nx2arm and official CPython embedded zip in ../Workspace),
+then run build.ps1 with -Python pointing at that venv's python.exe.
+The original engine source archive includes its build scripts and license notices.
+Build toolchains are downloaded separately from official Google/Microsoft endpoints
+with upstream checksums; their own licenses apply. They are not bundled here.

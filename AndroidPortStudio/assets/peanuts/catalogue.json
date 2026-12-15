@@ -1,0 +1,946 @@
+{
+  "commit": "663e598b3c9381410eae6ba66be1afe7dbf587ce",
+  "games": {
+    "0100000000010000": {
+      "name": "Super Mario Odyssey",
+      "builds": {
+        "v393216": "1.4.1"
+      }
+    },
+    "0100000011D90000": {
+      "name": "Pokémon Brilliant Diamond",
+      "builds": {
+        "v393216": "1.3.0"
+      }
+    },
+    "010015100B514000": {
+      "name": "Super Mario Bros. Wonder",
+      "builds": {
+        "v0": "1.0.0",
+        "v65536": "1.0.1",
+        "v327680": "1.2.1"
+      }
+    },
+    "0100152000022000": {
+      "name": "Mario Kart 8 Deluxe",
+      "builds": {
+        "v1441792": "4.0.0",
+        "v1507328": "4.0.1"
+      }
+    },
+    "010018E011D92000": {
+      "name": "Pokémon Shining Pearl",
+      "builds": {
+        "v393216": "1.3.0"
+      }
+    },
+    "01001B300B9BE000": {
+      "name": "Diablo III: Eternal Collection",
+      "builds": {
+        "v1441792": "2.7.7.92380"
+      }
+    },
+    "01001F5010DFA000": {
+      "name": "Pokémon Legends: Arceus",
+      "builds": {
+        "v262144": "1.1.1"
+      }
+    },
+    "010028600EBDA000": {
+      "name": "Super Mario 3D World + Bowser's Fury",
+      "builds": {
+        "v262144": "1.2.2"
+      }
+    },
+    "01002DA013484000": {
+      "name": "The Legend of Zelda: Skyward Sword HD",
+      "builds": {
+        "v65536": "1.0.1"
+      }
+    },
+    "01003E601E324000": {
+      "name": "DRAGON QUEST III HD-2D Remake",
+      "builds": {
+        "v262144": "1.1.2"
+      }
+    },
+    "0100453019AA8000": {
+      "name": "Xenoblade Chronicles X: Definitive Edition",
+      "builds": {
+        "v131072": "1.0.2"
+      }
+    },
+    "01004D300C5AE000": {
+      "name": "Kirby and the Forgotten Land",
+      "builds": {
+        "v65536": "1.1.0"
+      }
+    },
+    "010051F0207B2000": {
+      "name": "Tomodachi Life: Living the Dream",
+      "builds": {
+        "v262144": "1.0.4"
+      }
+    },
+    "01005270232F2000": {
+      "name": "OCTOPATH TRAVELER 0",
+      "builds": {
+        "v327680": "1.0.5"
+      }
+    },
+    "010055D009F78000": {
+      "name": "Fire Emblem: Three Houses",
+      "builds": {
+        "v327680": "1.2.0"
+      }
+    },
+    "01005CA01580E000": {
+      "name": "Persona 5 Royal",
+      "builds": {
+        "v65536": "1.0.2"
+      }
+    },
+    "0100606026F12000": {
+      "name": "FINAL FANTASY RESONANCE",
+      "builds": {
+        "v65536": "1.0.1"
+      }
+    },
+    "010069401ADB8000": {
+      "name": "Unicorn Overlord",
+      "builds": {
+        "v262144": "1.05"
+      }
+    },
+    "01006B601380E000": {
+      "name": "Kirby's Return to Dream Land Deluxe",
+      "builds": {
+        "v0": "1.0.0"
+      }
+    },
+    "01006BB00C6F0000": {
+      "name": "The Legend of Zelda: Link's Awakening",
+      "builds": {
+        "v131072": "1.1.0"
+      }
+    },
+    "01006F8002326000": {
+      "name": "Animal Crossing: New Horizons",
+      "builds": {
+        "v2228224": "3.0.3"
+      }
+    },
+    "01007300020FA000": {
+      "name": "ASTRAL CHAIN",
+      "builds": {
+        "v65536": "1.0.1"
+      }
+    },
+    "01007EF00011E000": {
+      "name": "The Legend of Zelda: Breath of the Wild",
+      "builds": {
+        "v1114112": "1.9.0",
+        "v786432": "1.6.0"
+      }
+    },
+    "01008CF01BAAC000": {
+      "name": "The Legend of Zelda: Echoes of Wisdom",
+      "builds": {
+        "v196608": "1.1.0"
+      }
+    },
+    "01008DB008C2C000": {
+      "name": "Pokémon Shield",
+      "builds": {
+        "v458752": "1.3.2"
+      }
+    },
+    "010093801237C000": {
+      "name": "Metroid Dread",
+      "builds": {
+        "v327680": "2.1.0"
+      }
+    },
+    "01009720213B0000": {
+      "name": "CAPTAIN TSUBASA 2: WORLD FIGHTERS",
+      "builds": {
+        "v327680": "1.0.6"
+      }
+    },
+    "010097F018538000": {
+      "name": "DAVE THE DIVER",
+      "builds": {
+        "v3080192": "1.0.6.1267"
+      }
+    },
+    "010099A00BC1E000": {
+      "name": "Resident Evil 4",
+      "builds": {
+        "v131072": "?"
+      }
+    },
+    "0100A0F00DA68000": {
+      "name": "Monster Sanctuary",
+      "builds": {
+        "v524288": "2.1.0"
+      }
+    },
+    "0100A6301214E000": {
+      "name": "Fire Emblem Engage",
+      "builds": {
+        "v327680": "2.0.0"
+      }
+    },
+    "0100ABF008968000": {
+      "name": "Pokémon Sword",
+      "builds": {
+        "v458752": "1.3.2"
+      }
+    },
+    "0100AD80208A8000": {
+      "name": "Demon Slayer -Kimetsu no Yaiba- The Hinokami Chronicles 2",
+      "builds": {
+        "v917504": "1.80"
+      }
+    },
+    "0100B63016916000": {
+      "name": "My Time at Sandrock",
+      "builds": {
+        "v851968": "1.4.2.0"
+      }
+    },
+    "0100B8E016F76000": {
+      "name": "NieR:Automata The End of YoRHa Edition",
+      "builds": {
+        "v131072": "1.0.3"
+      }
+    },
+    "0100BA4026E94000": {
+      "name": "Castlevania: Belmont's Curse",
+      "builds": {
+        "v65536": "1.1.0"
+      }
+    },
+    "0100C2901153C000": {
+      "name": "Yoru, Tomosu",
+      "builds": {
+        "v0": "?"
+      }
+    },
+    "0100C49025D3E000": {
+      "name": "EA SPORTS FC 27",
+      "builds": {
+        "v458752": "1.8d.6523",
+        "v524288": "1.8d.f570"
+      }
+    },
+    "0100C510166F0000": {
+      "name": "Chained Echoes",
+      "builds": {
+        "v1310720": "?"
+      }
+    },
+    "0100DCA0064A6000": {
+      "name": "Luigi's Mansion 3",
+      "builds": {
+        "v327680": "1.4.0"
+      }
+    },
+    "0100F2C0115B6000": {
+      "name": "The Legend of Zelda: Tears of the Kingdom",
+      "builds": {
+        "v720896": "1.4.3"
+      }
+    },
+    "0100F43008C44000": {
+      "name": "Pokémon Legends: Z-A",
+      "builds": {
+        "v393216": "2.0.2"
+      }
+    },
+    "0100F9F00C696000": {
+      "name": "Crash Team Racing Nitro-Fueled",
+      "builds": {
+        "v983040": "1.0.15"
+      }
+    },
+    "0100DAE01E4C8000": {
+      "name": "STORY OF SEASONS: Grand Bazaar",
+      "builds": {
+        "v655360": "?"
+      }
+    },
+    "01006AE02236C000": {
+      "name": "Double Dragon Revive",
+      "builds": {
+        "v0": "1.0.0",
+        "v65536": "N1.10"
+      }
+    },
+    "01007A2027548000": {
+      "name": "Trails in the Sky 2nd Chapter",
+      "builds": {
+        "v327680": "1.0.3"
+      }
+    },
+    "010035F022078000": {
+      "name": "DRAGON BALL: Sparking! ZERO",
+      "builds": {
+        "v0": "1.0.0",
+        "v327680": "2.0.76"
+      }
+    },
+    "0100A3D008C5C000": {
+      "name": "Pokémon Scarlet",
+      "builds": {
+        "v0": "1.0.0",
+        "v786432": "4.0.0"
+      }
+    },
+    "01008F6008C5E000": {
+      "name": "Pokémon Violet",
+      "builds": {
+        "v0": "1.0.0",
+        "v786432": "4.0.0"
+      }
+    },
+    "010051C0134F8000": {
+      "name": "DRAGON BALL Z: KAKAROT + A NEW POWER AWAKENS SET",
+      "builds": {
+        "v1048576": "1.70"
+      }
+    },
+    "01008BC024FDE000": {
+      "name": "STEINS;GATE RE:BOOT",
+      "builds": {
+        "v131072": "1.0.3",
+        "v196608": "1.0.4"
+      }
+    },
+    "01002B00111A2000": {
+      "name": "Hyrule Warriors: Age of Calamity",
+      "builds": {
+        "v327680": "1.3.0"
+      }
+    },
+    "01002C9022770000": {
+      "name": "Trails in the Sky 1st Chapter",
+      "builds": {
+        "v393216": "1.0.7",
+        "v458752": "1.0.8"
+      }
+    },
+    "01006000040C2000": {
+      "name": "Yoshi's Crafted World",
+      "builds": {
+        "v65536": "1.0.1"
+      }
+    },
+    "0100DE501433A000": {
+      "name": "Tetris Effect: Connected",
+      "builds": {
+        "v1310720": "2.0.2.2"
+      }
+    },
+    "0100F4300BF2C000": {
+      "name": "New Pokemon Snap",
+      "builds": {
+        "v0": "?"
+      }
+    },
+    "010062E01FE0C000": {
+      "name": "Digimon Story Time Stranger",
+      "builds": {
+        "v262144": "1.2.2"
+      }
+    },
+    "0100F7E00C70E000": {
+      "name": "Hogwarts Legacy",
+      "builds": {
+        "v327680": "1.0.5",
+        "v0": "1.0.0"
+      }
+    },
+    "010065301A2E0000": {
+      "name": "STAR OCEAN THE SECOND STORY R",
+      "builds": {
+        "v196608": "1.1.0"
+      }
+    },
+    "010075101EF84000": {
+      "name": "Stray",
+      "builds": {
+        "v0": "1.0.0"
+      }
+    },
+    "01003FC01670C000": {
+      "name": "13 Sentinels: Aegis Rim",
+      "builds": {
+        "v65536": "1.10"
+      }
+    },
+    "01009BF0072D4000": {
+      "name": "Captain Toad: Treasure Tracker",
+      "builds": {
+        "v393216": "1.4.2"
+      }
+    },
+    "0100300012F2A000": {
+      "name": "Advance Wars 1+2: Re-Boot Camp",
+      "builds": {
+        "v0": "1.0.0"
+      }
+    },
+    "0100755017EE0000": {
+      "name": "FANTASY LIFE i: The Girl Who Steals Time",
+      "builds": {
+        "v524288": "1.5.0",
+        "v917504": "2.2.0"
+      }
+    },
+    "010003F003A34000": {
+      "name": "Pokémon: Let's Go, Pikachu!",
+      "builds": {
+        "v131072": "1.0.2"
+      }
+    },
+    "0100187003A36000": {
+      "name": "Pokémon: Let's Go, Eevee!",
+      "builds": {
+        "v131072": "1.0.2"
+      }
+    },
+    "0100F9D023176000": {
+      "name": "Viewfinder",
+      "builds": {
+        "v0": "1.0.0"
+      }
+    },
+    "010089B01AB44000": {
+      "name": "SPY×ANYA Operation Memories",
+      "builds": {
+        "v65536": "1.0.1"
+      }
+    },
+    "0100BC0018138000": {
+      "name": "Super Mario RPG",
+      "builds": {
+        "v65536": "1.0.1"
+      }
+    },
+    "0100563010E0C000": {
+      "name": "WarioWare: Get It Together!",
+      "builds": {
+        "v0": "1.0.0"
+      }
+    },
+    "0100739018020000": {
+      "name": "LEGO 2K Drive",
+      "builds": {
+        "v1114112": "1.17"
+      }
+    },
+    "010085500130A000": {
+      "name": "LEGO CITY UNDERCOVER",
+      "builds": {
+        "v196608": "1.0.3"
+      }
+    },
+    "01006F600FFC8000": {
+      "name": "LEGO MARVEL Super Heroes",
+      "builds": {
+        "v65536": "1.0.1"
+      }
+    },
+    "0100A7C01B792000": {
+      "name": "Minecraft Dungeons II",
+      "builds": {
+        "v131072": "1.1.3.0"
+      }
+    },
+    "01003D100E9C6000": {
+      "name": "The Witcher 3: Wild Hunt — Complete Edition",
+      "builds": {
+        "v458752": "4.04b"
+      }
+    },
+    "01003D200BAA2000": {
+      "name": "Pokémon Mystery Dungeon: Rescue Team DX",
+      "builds": {
+        "v0": "1.0.0"
+      }
+    },
+    "01008FE00E2F6000": {
+      "name": "One Piece Pirate Warriors 4",
+      "builds": {
+        "v0": "1.0.0",
+        "v1179648": "1.8.7"
+      }
+    },
+    "0100EB100AB42000": {
+      "name": "FINAL FANTASY XII THE ZODIAC AGE",
+      "builds": {
+        "v65536": "1.1.0"
+      }
+    },
+    "01000EA014150000": {
+      "name": "FINAL FANTASY (Pixel Remaster)",
+      "builds": {
+        "v262144": "1.2.0"
+      }
+    },
+    "0100C5000F294000": {
+      "name": "Battle Brothers",
+      "builds": {
+        "v917504": "1.14.0"
+      }
+    },
+    "010093C0215B4000": {
+      "name": "The Hundred Line -Last Defense Academy-",
+      "builds": {
+        "v589824": "1.2.1"
+      }
+    },
+    "0100A9D01C446000": {
+      "name": "DRAGON QUEST VII Reimagined",
+      "builds": {
+        "v0": "1.0.0",
+        "v65536": "1.1.0",
+        "v131072": "1.2.0"
+      }
+    },
+    "01008C0016544000": {
+      "name": "Sea of Stars",
+      "builds": {
+        "v0": "1.0.45861",
+        "v786432": "2.0.59001",
+        "v983040": "3.0.60151"
+      }
+    },
+    "01001BB01E8E2000": {
+      "name": "FANTASIAN Neo Dimension",
+      "builds": {
+        "v0": "1.0.0",
+        "v131072": "1.0.2"
+      }
+    },
+    "01004BC0166CC000": {
+      "name": "CRISIS CORE –FINAL FANTASY VII– REUNION",
+      "builds": {
+        "v0": "1.0.0"
+      }
+    },
+    "0100ACD0163D0000": {
+      "name": "Batman: Arkham Knight",
+      "builds": {
+        "v327680": "1.0.5"
+      }
+    },
+    "010057D006492000": {
+      "name": "OCTOPATH TRAVELER",
+      "builds": {
+        "v327680": "1.0.5"
+      }
+    },
+    "0100E95004038000": {
+      "name": "Xenoblade Chronicles 2",
+      "builds": {
+        "v983040": "2.1.0"
+      }
+    },
+    "010074F013262000": {
+      "name": "Xenoblade Chronicles 3",
+      "builds": {
+        "v720896": "2.2.1"
+      }
+    },
+    "01002E7016C46000": {
+      "name": "Cult of the Lamb",
+      "builds": {
+        "v1966080": "1.5.28"
+      }
+    },
+    "01006A800016E000": {
+      "name": "Super Smash Bros. Ultimate",
+      "builds": {
+        "v2031616": "13.0.5"
+      }
+    },
+    "0100A3501946E000": {
+      "name": "OCTOPATH TRAVELER II",
+      "builds": {
+        "v131072": "1.1.1"
+      }
+    },
+    "010088401495E000": {
+      "name": "THE HOUSE OF THE DEAD: Remake",
+      "builds": {
+        "v0": "1.0.0",
+        "v131072": "1.1.0"
+      }
+    },
+    "01007A3024D10000": {
+      "name": "THE HOUSE OF THE DEAD 2: Remake",
+      "builds": {
+        "v0": "1.0.0",
+        "v131072": "1.0.2"
+      }
+    },
+    "0100F6701FED4000": {
+      "name": "The Legend of Heroes: Trails through Daybreak II",
+      "builds": {
+        "v0": "1.0.0"
+      }
+    },
+    "01002A000CD48000": {
+      "name": "Resident Evil 6",
+      "builds": {
+        "v131072": "2.0.0"
+      }
+    },
+    "0100276009872000": {
+      "name": "ŌKAMI HD",
+      "builds": {
+        "v0": "1.0.0"
+      }
+    },
+    "01006C7021024000": {
+      "name": "MotoGP 25",
+      "builds": {
+        "v262144": "1.0.4"
+      }
+    },
+    "01008C2019598000": {
+      "name": "Bluey: The Videogame",
+      "builds": {
+        "v851968": "1.0.13"
+      }
+    },
+    "0100A250097F0000": {
+      "name": "DRAGON BALL FIGHTERZ",
+      "builds": {
+        "v0": "1.0.0"
+      }
+    },
+    "0100D1B006744000": {
+      "name": "Crash Bandicoot N. Sane Trilogy",
+      "builds": {
+        "v0": "1.0.0"
+      }
+    },
+    "01005A20190A6000": {
+      "name": "NARUTO X BORUTO Ultimate Ninja STORM CONNECTIONS",
+      "builds": {
+        "v655360": "1.70"
+      }
+    },
+    "0100D2D0190A4000": {
+      "name": "NARUTO X BORUTO Ultimate Ninja STORM CONNECTIONS",
+      "builds": {
+        "v655360": "1.70"
+      }
+    },
+    "0100C99024EDE000": {
+      "name": "Mega Man Star Force Legacy Collection",
+      "builds": {
+        "v65536": "1.0.1"
+      }
+    },
+    "010082400BCC6000": {
+      "name": "Untitled Goose Game",
+      "builds": {
+        "v458752": ""
+      }
+    },
+    "01007E3006DDA000": {
+      "name": "Kirby Star Allies",
+      "builds": {
+        "v393216": "4.0.0a"
+      }
+    },
+    "01004A4010FEA000": {
+      "name": "Bayonetta 3",
+      "builds": {
+        "v131072": "1.2.0"
+      }
+    },
+    "0100FF500E34A000": {
+      "name": "Xenoblade Chronicles: Definitive Edition",
+      "builds": {
+        "v196608": "1.1.2"
+      }
+    },
+    "010076F0049A2000": {
+      "name": "Bayonetta",
+      "builds": {
+        "v65536": "1.1"
+      }
+    },
+    "01007960049A0000": {
+      "name": "Bayonetta 2",
+      "builds": {
+        "v131072": "1.2"
+      }
+    },
+    "0100646009FBE000": {
+      "name": "Dead Cells",
+      "builds": {
+        "v3014656": "1.25.0"
+      }
+    },
+    "010069C01AB82000": {
+      "name": "SHIN MEGAMI TENSEI V: Vengeance",
+      "builds": {
+        "v196608": "1.0.3"
+      }
+    },
+    "0100633007D48000": {
+      "name": "Hollow Knight",
+      "builds": {
+        "v589824": "1.5.12620"
+      }
+    },
+    "010013C00E930000": {
+      "name": "Hollow Knight: Silksong",
+      "builds": {
+        "v655360": "1.0.30000"
+      }
+    },
+    "0100B0C0086B0000": {
+      "name": "Mega Man 11",
+      "builds": {
+        "v65536": "1.0.1"
+      }
+    },
+    "01008DD013200000": {
+      "name": "Ori and the Will of the Wisps",
+      "builds": {
+        "v196608": "1.2.1"
+      }
+    },
+    "0100C8E01DD16000": {
+      "name": "Europa",
+      "builds": {
+        "v262144": "1.4.0"
+      }
+    },
+    "01007C600EB42000": {
+      "name": "No More Heroes 3",
+      "builds": {
+        "v262144": "1.1.1"
+      }
+    },
+    "0100149019460000": {
+      "name": "Master Detective Archives: RAIN CODE",
+      "builds": {
+        "v458752": "1.4.0"
+      }
+    },
+    "0100EAE010560000": {
+      "name": "Captain Tsubasa: Rise of New Champions",
+      "builds": {
+        "v1048576": "?"
+      }
+    },
+    "0100DCD01F306000": {
+      "name": "Mina the Hollower",
+      "builds": {
+        "v0": "1.0.0"
+      }
+    },
+    "0100D9601A994000": {
+      "name": "One Piece Odyssey Deluxe Edition",
+      "builds": {
+        "v0": "1.0.0"
+      }
+    },
+    "010021C000B6A000": {
+      "name": "The Binding of Isaac: Afterbirth+",
+      "builds": {
+        "v524288": "1.7.9b"
+      }
+    },
+    "0100713016CCC000": {
+      "name": "AI: THE SOMNIUM FILES - nirvanA Initiative",
+      "builds": {
+        "v131072": "1.0.2"
+      }
+    },
+    "01006C300E9F0000": {
+      "name": "DRAGON QUEST XI S: Echoes of an Elusive Age – Definitive Edition",
+      "builds": {
+        "v262144": "1.0.4"
+      }
+    },
+    "0100535012974000": {
+      "name": "Hades",
+      "builds": {
+        "v589824": "1.0.38233"
+      }
+    },
+    "010012101468C000": {
+      "name": "Metroid Prime Remastered",
+      "builds": {
+        "v0": "1.0.0"
+      }
+    },
+    "0100189018E56000": {
+      "name": "GrimGrimoire OnceMore",
+      "builds": {
+        "v0": "1.0.0"
+      }
+    },
+    "010060A00B53C000": {
+      "name": "Broforce",
+      "builds": {
+        "v327680": "1.1.3167"
+      }
+    },
+    "01006D0017F7A000": {
+      "name": "Mario & Luigi: Brothership",
+      "builds": {
+        "v65536": "1.0.1"
+      }
+    },
+    "010086A022444000": {
+      "name": "BALL x PIT",
+      "builds": {
+        "v524288": "1.308",
+        "v393216": "1.293"
+      }
+    },
+    "01008BA02525A000": {
+      "name": "Dispatch",
+      "builds": {
+        "v720896": "1.0.19657"
+      }
+    },
+    "01009D901BC56000": {
+      "name": "Donkey Kong Country Returns HD",
+      "builds": {
+        "v65536": "1.1.0"
+      }
+    },
+    "0100B8A026F14000": {
+      "name": "FINAL FANTASY RESONANCE (Asian release)",
+      "builds": {
+        "v65536": "1.0.1"
+      }
+    },
+    "0100B98019068000": {
+      "name": "Pepper Grinder",
+      "builds": {
+        "v262144": "1.0.4"
+      }
+    },
+    "0100CAC01C2E4000": {
+      "name": "Mighty Morphin Power Rangers: Rita's Rewind",
+      "builds": {
+        "v458752": "1.0.7"
+      }
+    },
+    "0100ECD018EBE000": {
+      "name": "Paper Mario: The Thousand-Year Door",
+      "builds": {
+        "v65536": "1.0.1"
+      }
+    },
+    "0100CC80140F8000": {
+      "name": "TRIANGLE STRATEGY",
+      "builds": {
+        "v262144": "1.1.1"
+      }
+    },
+    "01009CC00C97C000": {
+      "name": "DEAD OR ALIVE Xtreme 3 Scarlet",
+      "builds": {
+        "v393216": "1.0.6"
+      }
+    },
+    "0100C9302832C000": {
+      "name": "K-Pop Rising - Dream to Shine",
+      "builds": {
+        "v65536": "1.0.6962"
+      }
+    },
+    "0100C9600A88E000": {
+      "name": "Picross S2",
+      "builds": {
+        "v524288": "1.5.3"
+      }
+    },
+    "0100AC30133EC000": {
+      "name": "Picross S5",
+      "builds": {
+        "v589824": "1.3.2"
+      }
+    },
+    "01002CE017D26000": {
+      "name": "Picross S8",
+      "builds": {
+        "v0": "1.0.0"
+      }
+    },
+    "0100BA0003EEA000": {
+      "name": "Picross S",
+      "builds": {
+        "v589824": "1.6.2"
+      }
+    },
+    "0100C250115DC000": {
+      "name": "Picross S4",
+      "builds": {
+        "v655360": "1.4.2"
+      }
+    },
+    "010025901432A000": {
+      "name": "Picross S6",
+      "builds": {
+        "v327680": "1.3.0"
+      }
+    },
+    "010079200D330000": {
+      "name": "Picross S3",
+      "builds": {
+        "v720896": "1.5.3"
+      }
+    },
+    "01009B2016104000": {
+      "name": "Picross S7",
+      "builds": {
+        "v131072": "1.2.0"
+      }
+    },
+    "010021A0197BA000": {
+      "name": "Picross S9",
+      "builds": {
+        "v0": "1.0.0"
+      }
+    },
+    "010089701567A000": {
+      "name": "Picross S GENESIS & Master System edition",
+      "builds": {
+        "v65536": "1.1.0"
+      }
+    },
+    "0100F8D01A06E000": {
+      "name": "ASTLIBRA Revision",
+      "builds": {
+        "v393216": "1.1.0"
+      }
+    },
+    "0100A00019DE0000": {
+      "name": "Hades II",
+      "builds": {
+        "v0": "0.0.126424",
+        "v655360": "1.0.141667"
+      }
+    },
+    "010008301AA96000": {
+      "name": "Tiebreak: Official Game of the ATP and WTA",
+      "builds": {
+        "v327680": "1.5.0"
+      }
+    }
+  }
+}
