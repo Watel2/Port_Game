@@ -16,7 +16,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--offline", action="store_true", help="Do not contact GitHub automatically")
     parser.add_argument("--screenshot", type=Path)
-    parser.add_argument("--page", type=int, default=0, choices=range(5))
+    parser.add_argument("--page", type=int, default=0, choices=range(6))
     parser.add_argument("--scan-folder", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--scan-report", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--inspect-metadata", action="store_true", help=argparse.SUPPRESS)
