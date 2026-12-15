@@ -8,11 +8,12 @@ source = Path(__file__).resolve().parents[1]
 dest = Path(sys.argv[1]).resolve()
 target = dest / "Source"
 target.mkdir(exist_ok=True)
-workflow_source = source.parent / '.github/scripts/studio_game_build.py'
-if workflow_source.is_file():
-    workflow_dest = target / 'WorkflowScripts'
-    workflow_dest.mkdir(exist_ok=True)
-    shutil.copyfile(workflow_source, workflow_dest / workflow_source.name)
+for script_name in ('studio_game_build.py', 'ios_credit_badge.py'):
+    workflow_source = source.parent / '.github/scripts' / script_name
+    if workflow_source.is_file():
+        workflow_dest = target / 'WorkflowScripts'
+        workflow_dest.mkdir(exist_ok=True)
+        shutil.copyfile(workflow_source, workflow_dest / workflow_source.name)
 for name in ("main.py", "requirements.txt", "setup.ps1", "build.ps1", "run.cmd", "windows.manifest", "README-TH.txt", "THIRD-PARTY-NOTICES.txt"):
     shutil.copyfile(source / name, target / name)
 versions_manifest = source.parent / "versions.json"

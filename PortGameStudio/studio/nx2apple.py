@@ -321,12 +321,12 @@ def resume_input(root, report, work, ctx):
     return work
 
 
-def build(root, report, name, ctx, resume_work=None):
+def build(root, report, name, ctx, resume_work=None, credit=None):
     with build_lock(root):
-        return _build(root, report, name, ctx, resume_work)
+        return _build(root, report, name, ctx, resume_work, credit=credit)
 
 
-def _build(root, report, name, ctx, resume_work=None):
+def _build(root, report, name, ctx, resume_work=None, credit=None):
     checked = check(root, report, ctx)
     if not checked['ready']:
         raise RuntimeError(describe(checked))
@@ -343,9 +343,11 @@ def _build(root, report, name, ctx, resume_work=None):
             '--package', 'v' + str(profile.package), '--platform', 'ios', '--romfs', 'separate',
             '--keep-extracted', '--app-name', name + ' NX2Apple', '--bundle-id', bundle,
             '--no-fetch-cheats', '--progress', 'json', '-o', str(ipa)]
+    from .ios_credit import normalize_credit
+    credit_text = normalize_credit(credit)
     ctx.log('NX2Apple test has a separate Bundle ID: ' + bundle)
     ctx.progress(-1, 'NX2Apple: Build IPA บน Windows')
-    invoke(root, 'build', ctx, dict(arguments=args, ipa=str(ipa)))
+    invoke(root, 'build', ctx, dict(arguments=args, ipa=str(ipa), credit=credit_text))
     verification = core.validate_ipa(ipa, profile, ctx, expected_romfs=report['romfs']['identity'],
                                    expected_bundle=bundle, allow_loose_icons=True)
     verification.update(backend='nx2apple', source_prepared=report['output'])

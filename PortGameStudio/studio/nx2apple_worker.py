@@ -114,11 +114,26 @@ def main():
                 os.environ.pop(key, None)
             if args.action == 'build':
                 generate_runtime_headers(engine, Path(request['arguments'][0]))
+            import importlib.util
+            from contextlib import nullcontext
+            credit = request.get('credit')
+            credit_mod = None
+            for candidate in (Path(__file__).with_name('ios_credit.py'), args.root / '.github/scripts/ios_credit_badge.py'):
+                if candidate.is_file():
+                    spec = importlib.util.spec_from_file_location('worker_ios_credit', candidate)
+                    credit_mod = importlib.util.module_from_spec(spec)
+                    spec.loader.exec_module(credit_mod)
+                    break
+            patch_ctx = (credit_mod.temporary_launcher_patch(source / 'frontend-qt', credit)
+                         if (args.action == 'build' and credit_mod is not None) else nullcontext([]))
             # Keep all upstream code and the app's frozen runtime in separate interpreters.
             from nspb_qt.win import driver
-            code = driver.main(request['arguments'])
+            with patch_ctx:
+                code = driver.main(request['arguments'])
             if code:
                 raise RuntimeError('NX2Apple build returned ' + str(code))
+            if args.action == 'build' and credit_mod is not None and credit and request.get('ipa'):
+                credit_mod.inject_credit_into_ipa(request['ipa'], credit)
             result = dict(ready=True, ipa=request.get('ipa'), survey_only=args.action == 'survey')
     except BaseException as error:
         if isinstance(error, SystemExit) and error.code in (None, 0):

@@ -730,8 +730,9 @@ class MainWindow(QMainWindow):
             if not prepared or not prepared.get('complete'):
                 return self.error('กด 3. เตรียม RomFS / DLC ก่อน Build NX2Apple')
             from .nx2apple import build
+            credit = self.build_credit()
             self.navigate(2)
-            return self.start('Build NX2Apple', lambda ctx: build(self.store.root, prepared, p['name'], ctx),
+            return self.start('Build NX2Apple', lambda ctx: build(self.store.root, prepared, p['name'], ctx, credit=credit),
                               lambda result: self.status.setText('NX2Apple: IPA + Data/DLC อยู่ที่ ' + result['output']),
                               project=p, payload={'backend': 'nx2apple', 'prepared_data': prepared})
         if self.backend_combo.currentData() == 'wsm':
@@ -739,8 +740,9 @@ class MainWindow(QMainWindow):
             if not prepared or not prepared.get('complete'):
                 return self.error("กด 3. เตรียม RomFS / DLC สำหรับ WSM ก่อน")
             from .wsm import build
+            credit = self.build_credit()
             self.navigate(2)
-            return self.start("Build WSM", lambda ctx: build(self.store.root, prepared, p['name'], ctx),
+            return self.start("Build WSM", lambda ctx: build(self.store.root, prepared, p['name'], ctx, credit=credit),
                               lambda result: self.status.setText("WSM: IPA + Data/DLC พร้อมที่ " + result["output"]),
                               project=p, payload={'backend': 'wsm', 'prepared_data': prepared})
         profile = self.project_profile(p)
@@ -839,8 +841,11 @@ class MainWindow(QMainWindow):
         self.keys_edit = QLineEdit(self.keys_path())
         self.repo_edit = QLineEdit(self.store.get("repo", "Watel2/Port_Game"))
         self.storage_edit = QLineEdit(self.store.get("storage", "Watel2/Port_Game-build-private"))
+        self.credit_edit = QLineEdit(self.build_credit())
+        self.credit_edit.setPlaceholderText("เช่น Port by WaTel2 (เว้นว่างเพื่อปิด)")
         for title, field, chooser in (("WORKSPACE", self.root_edit, self.choose_root), ("PROD.KEYS • LOCAL ONLY", self.keys_edit, self.choose_keys),
-                                       ("BUILD REPOSITORY", self.repo_edit, None), ("PRIVATE BUILD STORAGE", self.storage_edit, None)):
+                                       ("BUILD REPOSITORY", self.repo_edit, None), ("PRIVATE BUILD STORAGE", self.storage_edit, None),
+                                       ("BUILD CREDIT • iOS BADGE", self.credit_edit, None)):
             cl.addWidget(label(title, "Tiny"))
             row = hrow(field)
             if chooser:
@@ -871,6 +876,9 @@ class MainWindow(QMainWindow):
         layout.addStretch()
         self.refresh_tools()
         return page
+
+    def build_credit(self):
+        return self.store.get("build_credit", "Port by WaTel2")
 
     def repo_values(self):
         return self.store.get("repo", "Watel2/Port_Game"), self.store.get("storage", "Watel2/Port_Game-build-private")
@@ -904,7 +912,8 @@ class MainWindow(QMainWindow):
             if not root.is_dir():
                 raise ValueError("ไม่พบโฟลเดอร์ Workspace")
             for key, value in (("root", str(root)), ("keys", self.keys_edit.text().strip()),
-                               ("repo", self.repo_edit.text().strip()), ("storage", self.storage_edit.text().strip())):
+                               ("repo", self.repo_edit.text().strip()), ("storage", self.storage_edit.text().strip()),
+                               ("build_credit", self.credit_edit.text().strip())):
                 self.store.set(key, value)
             self.rediscover()
             self.refresh_tools()

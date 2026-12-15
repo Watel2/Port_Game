@@ -581,6 +581,7 @@ def validate_ipa(path, profile, ctx, expected_sha=None, expected_romfs=None,
                 remote_sha256_matched=bool(expected_sha), version=profile.version,
                 title_id=profile.id, bundle_id=info["CFBundleIdentifier"], minimum_os=info.get("MinimumOSVersion"),
                 romfs_identity=identity, prepared_data_matched=True if expected_romfs else None,
+                credit=str(info.get("DMBuildCredit", "")),
                 device_tested=False, build_mode="normal", verified_at=time.strftime("%Y-%m-%dT%H:%M:%S"))
 
 

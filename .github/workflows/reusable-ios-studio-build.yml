@@ -30,6 +30,11 @@ on:
         required: false
         type: number
         default: 360
+      build_credit:
+        description: Optional Subtle Capsule Badge text in iOS Launcher
+        required: false
+        type: string
+        default: 'Port by WaTel2'
     secrets:
       PORTGAME_PRIVATE_BUILD_TOKEN:
         required: true
@@ -47,6 +52,7 @@ jobs:
       J: '4'
       DMSH_PROCS: '4'
       BUILD_STORAGE: ${{ inputs.input_repo }}
+      PORTGAME_CREDIT: ${{ inputs.build_credit }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:

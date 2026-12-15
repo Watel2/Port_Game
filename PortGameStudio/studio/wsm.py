@@ -83,11 +83,13 @@ def unsupported_reason(report):
     return ''
 
 
-def build(root, report, name, ctx):
+def build(root, report, name, ctx, credit=None):
     reason = unsupported_reason(report)
     if reason:
         raise RuntimeError(reason)
     from .wsm_check import analyze, describe
+    from .ios_credit import normalize_credit
+    credit_text = normalize_credit(credit)
     checked=analyze(root, report, ctx)
     if checked['status'] != 'no_known_blocker':
         raise RuntimeError(describe(checked))
@@ -127,6 +129,10 @@ def build(root, report, name, ctx):
             raise ValueError('Studio build pipeline missing: ' + str(pipeline))
         pipe_arg, pipe_cwd = scp_transfer(pipeline)
         core.command(helper.SCP + [pipe_arg, 'wsm@127.0.0.1:/Users/wsm/PortGameBuild/studio_game_build.py'], ctx, cwd=pipe_cwd)
+        credit_helper = Path(root) / '.github/scripts/ios_credit_badge.py'
+        if credit_helper.is_file():
+            cr_arg, cr_cwd = scp_transfer(credit_helper)
+            core.command(helper.SCP + [cr_arg, 'wsm@127.0.0.1:/Users/wsm/PortGameBuild/ios_credit_badge.py'], ctx, cwd=cr_cwd)
         script = Path(__file__).with_name('wsm_guest_build.py')
         if not script.is_file():
             import sys
@@ -135,6 +141,7 @@ def build(root, report, name, ctx):
         core.command(helper.SCP + [script_arg, 'wsm@127.0.0.1:/Users/wsm/PortGameBuild/studio-wsm-build.py'], ctx, cwd=script_cwd)
         # Existing prepared Xcode/Metal/source environment is checked in the guest driver.
         command = ('export PATH=/Users/wsm/PortGameBuild/venv/bin:/Users/wsm/PortGameBuild/tools/xcodegen/bin:/Users/wsm/PortGameBuild/tools/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin; '
+                   f'export PORTGAME_CREDIT={shlex.quote(credit_text)}; '
                    'export J=4 DMSH_PROCS=4; export SSL_CERT_FILE=$(python -m certifi); ' +
                    shlex.join(['python', '-u', '/Users/wsm/PortGameBuild/studio-wsm-build.py', remote, slug]))
         ctx.progress(-1, 'WSM: building IPA (experimental Xcode 26.6)')
