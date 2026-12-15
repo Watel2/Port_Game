@@ -1,8 +1,14 @@
-param([string]$Python = 'C:\Port_Game\Workspace\port-game-studio-env\Scripts\python.exe')
+param(
+    [string]$Python = 'C:\Port_Game\Workspace\port-game-studio-env\Scripts\python.exe',
+    [string]$DistPath = '',
+    [string]$Version = '0.3.2',
+    [switch]$PackageZip
+)
 $ErrorActionPreference = 'Stop'
 $appRoot = $PSScriptRoot
-$buildRoot = Join-Path (Split-Path -Parent $appRoot) 'Workspace\AndroidPortStudio-Build'
-$distRoot = Join-Path $appRoot 'dist-0.3.2'
+$workspaceRoot = Split-Path -Parent $appRoot
+$buildRoot = Join-Path $workspaceRoot 'Workspace\AndroidPortStudio-Build'
+$distRoot = if ($DistPath) { $DistPath } else { Join-Path $workspaceRoot "Releases\AndroidPortStudio\v$Version" }
 & $Python -m PyInstaller --noconfirm --onedir --windowed --name AndroidPortStudio `
     --manifest (Join-Path $appRoot 'windows.manifest') --paths $appRoot `
     --distpath $distRoot --workpath (Join-Path $buildRoot 'work') --specpath $buildRoot `
@@ -24,3 +30,13 @@ New-Item -ItemType Directory -Force -Path $sourceDest | Out-Null
 Get-ChildItem -LiteralPath $appRoot -File | Where-Object { $_.Extension -in '.py','.ps1','.manifest','.txt' } | Copy-Item -Destination $sourceDest -Force
 Copy-Item -LiteralPath (Join-Path $appRoot 'tests') -Destination $sourceDest -Recurse -Force
 Write-Output (Join-Path $dest 'AndroidPortStudio.exe')
+if ($PackageZip) {
+    $releaseDir = Split-Path -Parent $distRoot
+    New-Item -ItemType Directory -Force -Path $releaseDir | Out-Null
+    $zipName = "AndroidPortStudio-$Version-Windows-x64.zip"
+    $zipPath = Join-Path $releaseDir $zipName
+    Compress-Archive -Path $dest -DestinationPath $zipPath -Force
+    $hash = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+    Set-Content -LiteralPath "$zipPath.sha256" -Value "$hash  $zipName" -Encoding ascii
+    Write-Output "Packaged: $zipPath"
+}

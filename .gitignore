@@ -21,3 +21,4 @@ DerivedData/
 __pycache__/
 *.pyc
 *.pyo
+/Releases/
