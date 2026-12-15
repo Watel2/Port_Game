@@ -15,3 +15,9 @@ title.keys
 .DS_Store
 xcuserdata/
 DerivedData/
+/Output_APK/
+/Tools/
+*.apk
+__pycache__/
+*.pyc
+*.pyo
