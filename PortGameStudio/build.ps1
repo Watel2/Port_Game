@@ -34,6 +34,7 @@ if (Test-Path -LiteralPath $desktopLnk) {
     $sc = $shell.CreateShortcut($desktopLnk)
     $sc.TargetPath = "$studioDist\PortGameStudio.exe"
     $sc.WorkingDirectory = $studioDist
+    $sc.IconLocation = "$studioDist\PortGameStudio.exe,0"
     $sc.Save()
     Write-Output "Updated shortcut: $desktopLnk -> $studioDist\PortGameStudio.exe"
 }
