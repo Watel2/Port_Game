@@ -5,9 +5,9 @@ import time
 import uuid
 from pathlib import Path
 if __package__:
-    from .nx2apple_update import git, remote_head, run, write, NATIVE
+    from .nx2apple_update import advance_to, git, remote_head, run, write, NATIVE
 else:
-    from nx2apple_update import git, remote_head, run, write, NATIVE
+    from nx2apple_update import advance_to, git, remote_head, run, write, NATIVE
 
 
 def validate(source):
@@ -54,7 +54,7 @@ def apply(root):
         else:
             git(source, 'fetch', '--no-tags', '--depth=200', 'origin', 'main')
             target = git(source, 'rev-parse', 'FETCH_HEAD')
-            git(source, 'merge', '--ff-only', target)
+            advance_to(source, target)
             checked = validate(source)
         after = git(source, 'rev-parse', 'HEAD')
         result = dict(status='complete', update_ok=True, changed=before != after,

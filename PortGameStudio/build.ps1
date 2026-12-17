@@ -28,6 +28,15 @@ Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'README-TH.txt'),(Join-Path $PSS
 & $studioPython (Join-Path $PSScriptRoot 'tools\bundle_source.py') $studioDist
 if ($LASTEXITCODE -ne 0) { throw 'Could not bundle source/notices' }
 Write-Output "Built: $studioDist\PortGameStudio.exe"
+$desktopLnk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Port Game Studio.lnk'
+if (Test-Path -LiteralPath $desktopLnk) {
+    $shell = New-Object -ComObject WScript.Shell
+    $sc = $shell.CreateShortcut($desktopLnk)
+    $sc.TargetPath = "$studioDist\PortGameStudio.exe"
+    $sc.WorkingDirectory = $studioDist
+    $sc.Save()
+    Write-Output "Updated shortcut: $desktopLnk -> $studioDist\PortGameStudio.exe"
+}
 if ($PackageZip) {
     $releaseDir = Split-Path -Parent $DistPath
     New-Item -ItemType Directory -Force -Path $releaseDir | Out-Null

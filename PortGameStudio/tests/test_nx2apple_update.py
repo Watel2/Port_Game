@@ -71,3 +71,54 @@ class UpdateTests(unittest.TestCase):
             self.assertFalse(result['changed'])
             versions = json.loads((Path(tmp) / 'Tools/NX2Apple/versions.json').read_text())
             self.assertEqual(versions['upstream'], PIN)
+
+    def test_advance_to_falls_back_to_switch_on_unrelated_histories(self):
+        calls = []
+
+        def fake_git(folder, *args):
+            calls.append(args)
+            if args[0] == 'merge':
+                raise RuntimeError('fatal: refusing to merge unrelated histories')
+            return ''
+
+        target = 'e' * 40
+        with patch.object(updater, 'git', side_effect=fake_git):
+            updater.advance_to(Path('repo'), target)
+        self.assertEqual(calls, [('merge', '--ff-only', target), ('switch', '-C', 'main', target)])
+
+        with patch.object(updater, 'git', side_effect=RuntimeError('network timeout')):
+            with self.assertRaisesRegex(RuntimeError, 'network timeout'):
+                updater.advance_to(Path('repo'), target)
+
+    def test_native_update_handles_shallow_unrelated_histories(self):
+        from studio import native_update
+        head = [SOURCE]
+        target = 'f' * 40
+
+        def fake_git(folder, *args):
+            if args[0] == 'remote':
+                return updater.NATIVE
+            if args[0] == 'status':
+                return ''
+            if args[:2] == ('rev-parse', 'HEAD'):
+                return head[0]
+            if args[:2] == ('rev-parse', 'FETCH_HEAD'):
+                return target
+            if args[0] == 'merge':
+                raise RuntimeError('fatal: refusing to merge unrelated histories')
+            if args[0] == 'switch':
+                head[0] = args[-1]
+            return ''
+
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / 'Tools/NxNative/source'
+            src.mkdir(parents=True)
+            with patch.object(native_update, 'git', side_effect=fake_git), \
+                    patch.object(native_update, 'advance_to', side_effect=lambda s, t: updater.advance_to(s, t)) as adv, \
+                    patch.object(updater, 'git', side_effect=fake_git), \
+                    patch.object(native_update, 'validate', return_value=dict(source_syntax_checked=[], build_tested=False)):
+                res = native_update.apply(tmp)
+            self.assertTrue(res['update_ok'])
+            self.assertTrue(res['changed'])
+            self.assertEqual(res['after'], target)
+            adv.assert_called_once()

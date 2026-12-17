@@ -26,6 +26,17 @@ def git(folder, *args):
     return run(['git', '-c', 'gc.auto=0', '-c', 'maintenance.auto=false', '-C', folder, *args])
 
 
+def advance_to(source, target):
+    try:
+        git(source, 'merge', '--ff-only', target)
+    except RuntimeError as error:
+        text = str(error).lower()
+        if any(phrase in text for phrase in ('unrelated histories', 'not possible to fast-forward', 'detached head')):
+            git(source, 'switch', '-C', 'main', target)
+        else:
+            raise
+
+
 def write(path, result):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -113,7 +124,7 @@ def apply(root, worker):
     try:
         git(source, 'fetch', '--no-tags', '--depth=200', 'origin', 'main')
         target = git(source, 'rev-parse', 'FETCH_HEAD')
-        git(source, 'merge', '--ff-only', target)
+        advance_to(source, target)
         print(sync(source), flush=True)
         checked = verify(source, worker, root, state)
         after = snapshot(source)

@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "apps": {
-    "port_game_studio": "0.4.5",
+    "port_game_studio": "0.4.6",
     "android_port_studio": "0.3.2"
   },
   "engines": {
